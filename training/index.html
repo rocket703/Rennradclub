@@ -128,7 +128,7 @@
         </div>
     </footer>
 
-    <script src="../consent.js?v=campai-1"></script>
+    <script src="../consent.js?v=rcm-1"></script>
     <script src="../navigation.js?v=explorer-info"></script>
     <script src="../script.js"></script>
     <script>
@@ -150,7 +150,7 @@
 
         function updateBooking() {
             const api = window.RCM_CONSENT;
-            const settingsAvailable = Boolean(window.klaro?.show && api?.visible);
+            const settingsAvailable = Boolean(api?.showSettings);
             settings.hidden = !settingsAvailable;
             manage.hidden = !settingsAvailable;
             const allowed = api?.campaiAllowed?.() === true;

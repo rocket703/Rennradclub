@@ -4,20 +4,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RCM Explorer Challenge · Radsportclub Magdeburg e.V.</title>
 <meta name="description" content="Entdecke 30 Checkpoints rund um Magdeburg mit dem Fahrrad. So funktioniert die RCM Explorer Challenge 2027 – mit Anmeldung direkt auf dieser Seite.">
-<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=explorer-info">
+<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=checkpoint-admin">
 </head>
 <body><div id="site-header"></div>
 <main class="explorer">
 <header class="cover"><div><strong>MAGDEBURG & UMGEBUNG · 2027</strong><h1>RCM Explorer Challenge</h1><p>Fahr los, schau genauer hin und sammle Orte statt Bestzeiten.</p><a id="challenge-link" href="#konto">Zum Explorer-Konto ↓</a></div></header>
 <section class="panel" aria-labelledby="how-title">
     <h2 id="how-title">So funktioniert die Challenge</h2>
-    <p>30 Checkpoints führen dich mit dem Rad von der Sternbrücke bis nach Jerichow. Ob Feierabendrunde oder Tagesausflug: Du entscheidest, welche Orte du besuchst und in welcher Reihenfolge. Es gibt keine Zeitwertung.</p>
+    <p>Die Checkpoints führen dich mit dem Rad von der Sternbrücke bis nach Jerichow und darüber hinaus. Ob Feierabendrunde oder Tagesausflug: Du entscheidest, welche Orte du besuchst und in welcher Reihenfolge. Es gibt keine Zeitwertung.</p>
     <ol class="challenge-steps">
         <li><strong>Konto erstellen.</strong> Registriere dich unten, bestätige deine E-Mail-Adresse und melde dich an. Danach siehst du die Karte mit allen Checkpoints.</li>
         <li><strong>Losfahren und fotografieren.</strong> Wähle einen Checkpoint und schau dir seine Fotoaufgabe an. Mache vor Ort ein eigenes Foto mit aktivierter Standortaufzeichnung.</li>
-        <li><strong>Checkpoint sammeln.</strong> Lade das JPEG-Original hoch. Liegt der Foto-Standort im angegebenen Radius, landen die Punkte und eine verkleinerte Kopie ohne GPS-Metadaten in deinem Konto.</li>
+        <li><strong>Checkpoint sammeln.</strong> Lade ein JPEG-Original vom 1. Dezember 2026 oder neuer hoch. Die Seite erkennt anhand der GPS-Daten automatisch den passenden Checkpoint.</li>
     </ol>
-    <p><strong>Punkte:</strong> Jeder Checkpoint zählt 50 Punkte plus einen Punkt je vollen Kilometer Luftlinie ab Sternbrücke, höchstens 25 Zusatzpunkte. Dein Fototagebuch bleibt privat. Wenn du möchtest, kannst du dich mit einem Anzeigenamen in die Rangliste eintragen.</p>
+    <p><strong>Punkte:</strong> Jeder Checkpoint zählt 50 Punkte plus einen Punkt je vollen Kilometer Luftlinie ab Sternbrücke, höchstens 25 Zusatzpunkte. In der Rangliste sehen angemeldete Teilnehmende deinen Vor- und Nachnamen sowie deinen Punktestand. Dein Fototagebuch bleibt privat.</p>
 </section>
 <section class="panel" id="konto" aria-labelledby="account-title">
     <h2 id="account-title">Explorer-Konto</h2>
@@ -44,33 +44,58 @@
     <div id="account-session" hidden>
         <p>Angemeldet als <strong id="account-user"></strong></p>
         <button id="account-logout" type="button">Abmelden</button>
+        <a id="admin-link" href="#checkpoint-admin" hidden>Checkpoints verwalten ↓</a>
     </div>
     <p id="account-status" role="status">Die Kontofunktion ist derzeit nicht verfügbar.</p>
 </section>
 <div id="challenge-content" hidden>
+<section class="panel" id="checkpoint-admin" aria-labelledby="admin-title" hidden>
+    <h2 id="admin-title">Checkpoint hinzufügen</h2>
+    <p>Wähle einen öffentlich erreichbaren Fotopunkt. Der Checkpoint erscheint nach dem Speichern auf der Karte; die Punkte werden automatisch berechnet.</p>
+    <form id="admin-form">
+        <fieldset id="admin-fields" disabled>
+            <label for="admin-name">Name</label>
+            <input id="admin-name" name="name" required maxlength="100">
+            <label for="admin-category">Ort und Kategorie</label>
+            <input id="admin-category" name="category" required maxlength="80" placeholder="z. B. Magdeburg · Aussicht">
+            <label for="admin-coordinates">Koordinaten (Breitengrad, Längengrad)</label>
+            <input id="admin-coordinates" name="coordinates" required placeholder="52.11629, 11.63188" aria-describedby="admin-coordinates-hint">
+            <small id="admin-coordinates-hint">Kopiere den Punkt aus einer Karte als Dezimalgrad mit Punkt.</small>
+            <label for="admin-radius">Fotoradius in Metern</label>
+            <input id="admin-radius" name="radius" type="number" min="10" max="2000" step="1" value="50" required>
+            <label for="admin-description">Fotoaufgabe</label>
+            <textarea id="admin-description" name="description" rows="3" maxlength="600" required></textarea>
+            <button type="submit">Checkpoint veröffentlichen</button>
+        </fieldset>
+    </form>
+    <p id="admin-status" role="status"></p>
+</section>
+<section class="panel upload-panel" aria-labelledby="upload-title">
+    <div>
+        <h2 id="upload-title">Checkpoint-Foto hochladen</h2>
+        <p>Wähle ein JPEG-Original mit GPS-Daten und Aufnahmedatum ab dem 01.12.2026. Du musst vorher keinen Checkpoint auswählen. Gespeichert wird eine verkleinerte Kopie ohne GPS-Metadaten.</p>
+    </div>
+    <button id="upload-button" type="button" aria-describedby="feedback" disabled>Foto auswählen ↑</button>
+    <input type="file" id="proof" accept="image/jpeg,.jpg,.jpeg" hidden>
+    <p role="status" id="feedback"></p>
+</section>
 <section class="panel" aria-labelledby="progress"><h2 id="progress">Dein Fortschritt</h2><p id="score"></p><progress id="bar" aria-label="Gesammelte Checkpoints"></progress><p id="badges"></p></section>
 <section class="panel" id="entdecken"><h2>Checkpoints entdecken</h2><p>Testparcours · Wähle einen Ort auf der Karte oder in der Liste. Fotopunkte und Radien werden bei Probefahrten überprüft.</p>
 <div class="grid"><div><div id="map" aria-label="Checkpoint-Karte" hidden></div><div id="gate"><p id="mapText">Die Karte lädt erst mit deiner OpenStreetMap-Freigabe.</p><button id="settings">Karteneinstellungen öffnen</button></div><div id="places" aria-label="Checkpoint-Auswahl"></div></div>
 <article id="detail"><small id="category"></small><h3 id="name"></h3><p id="facts"></p>
 <div class="checkpoint-task"><h4>Deine Fotoaufgabe</h4><p id="description"></p></div>
 <figure id="checkpoint-photo" hidden><img id="photo" alt=""><figcaption>Dein Checkpoint-Foto</figcaption></figure>
-<label for="proof"><b>Besuch mit Foto bestätigen</b></label><p>Wähle ein selbst aufgenommenes JPEG mit GPS-Daten. Der Browser prüft den Standort. Gespeichert wird nur eine verkleinerte Kopie ohne GPS-Metadaten.</p><input type="file" id="proof" accept="image/jpeg,.jpg,.jpeg" disabled><p role="status" id="feedback"></p></article></div></section>
+</article></div></section>
 <section class="panel"><h2>Dein Fototagebuch</h2><p>Fotos und Checkpoints werden privat in deinem Konto gespeichert. Ältere Fotos aus der lokalen Vorschau werden nicht automatisch übernommen.</p><p id="diary-status" role="status"></p><button id="diary-retry" type="button" hidden>Erneut laden</button><div id="diary"></div></section>
 <section class="panel" aria-labelledby="ranking-title">
     <h2 id="ranking-title">Rangliste</h2>
     <p>Pro Checkpoint gibt es 50 Punkte plus 1 Punkt je vollen Kilometer Luftlinie ab Sternbrücke, höchstens 25 Zusatzpunkte. Ab 25 km bleibt es bei 75 Punkten. Höhenmeter, Fahrstrecke und Tempo zählen nicht. Gleiche Punktzahlen teilen sich einen Platz.</p>
-    <p>Die Teilnahme ist freiwillig. Andere angemeldete Explorer sehen nur deinen gewählten Anzeigenamen, deine Punkte und die Anzahl deiner Checkpoints. Die Standortprüfung erfolgt im Browser.</p>
-    <form id="ranking-form" hidden>
-        <label for="ranking-name">Anzeigename</label>
-        <input id="ranking-name" required minlength="2" maxlength="24">
-        <button id="ranking-join" type="submit">An Rangliste teilnehmen</button>
-        <button id="ranking-leave" type="button" hidden>Aus Rangliste austragen</button>
-    </form>
+    <p>Du nimmst automatisch mit deinem Vor- und Nachnamen aus der Registrierung teil. Standort und Aufnahmedatum werden im Browser geprüft.</p>
     <p id="ranking-status" role="status"></p>
     <ul id="ranking"></ul>
 </section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=explorer-1"></script><script src="vendor/mini.umd.js"></script><script src="challenge.js?v=ranking-2027-30"></script><script src="app.js?v=checkpoint"></script><script src="ranking.js"></script>
+<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-1"></script><script src="vendor/lite.umd.js"></script><script src="challenge.js?v=checkpoint-admin"></script><script src="app.js?v=checkpoint-admin"></script><script src="ranking.js?v=auto-upload"></script><script src="admin.js"></script>
 <script src="auth-config.js"></script><script src="auth.js?v=cloud-1"></script>
 </body></html>

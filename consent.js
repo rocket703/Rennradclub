@@ -1,285 +1,187 @@
-/* =========================================================
-   Cookie-Banner (Klaro, selbst gehostet)
-   Schalter: true  = Banner sichtbar
-             false = unsichtbar, kein Consent-Cookie,
-                     OpenStreetMap und Campai laden ohne Banner-Freigabe
-   Trotzdem anzeigen: ?consent=1 an die URL hängen
-   ========================================================= */
-
 (() => {
     "use strict";
 
-    const CONSENT_BANNER_VISIBLE = true;
+    const root = new URL(".", document.currentScript.src);
+    const privacyUrl = new URL("Datenschutz/", root).href;
+    const key = "rcm-consent-v1";
+    const lifetime = 180 * 24 * 60 * 60 * 1000;
+    const services = {
+        osm: ["OpenStreetMap", "Karten für Explorer und RideWeather. Kartenkacheln kommen von OpenStreetMap, die Kartenbibliothek von unpkg."],
+        komoot: ["Komoot", "Zeigt die eingebettete Routenkarte zum Silvester Ride."],
+        campai: ["Campai", "Zeigt Termine, Buchung und Anmeldung für Vereinsveranstaltungen."],
+        tally: ["Tally", "Zeigt die eingebettete Bikepacking-Umfrage."]
+    };
+    let leafletLoading;
+    let previousFocus;
+    let storageUnavailable = false;
+    let decision = readDecision();
 
-    const currentScript = document.currentScript;
-    const siteRoot = currentScript?.src
-        ? new URL(".", currentScript.src)
-        : new URL(".", window.location.href);
+    function readDecision() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            return saved?.expiresAt > Date.now() ? saved : null;
+        } catch {
+            return null;
+        }
+    }
 
-    const forceShow = new URLSearchParams(window.location.search).get("consent") === "1";
-    const visible = CONSENT_BANNER_VISIBLE || forceShow;
-    const privacyUrl = new URL("Datenschutz/", siteRoot).href;
-    const leafletVersion = "1.9.4";
-
-    let leafletLoading = null;
-    let campaiConsent = false;
-    let komootConsent = false;
-    const consentListeners = new Set();
-
-    function dispatchConsentChange() {
-        document.dispatchEvent(new CustomEvent("rcm-consent-change"));
-        consentListeners.forEach((listener) => listener());
+    function allowed(service) {
+        return decision?.expiresAt > Date.now() && decision.permissions?.[service] === true;
     }
 
     function loadLeaflet() {
-        if (window.L) {
-            return Promise.resolve(window.L);
-        }
-
-        if (leafletLoading) {
-            return leafletLoading;
-        }
-
-        leafletLoading = new Promise((resolve, reject) => {
+        if (!allowed("osm")) return Promise.reject(new Error("Karte nicht freigegeben."));
+        if (window.L) return Promise.resolve(window.L);
+        leafletLoading ??= new Promise((resolve, reject) => {
+            const dist = "https://unpkg.com/leaflet@1.9.4/dist/";
             const css = document.createElement("link");
             css.rel = "stylesheet";
-            css.href = `https://unpkg.com/leaflet@${leafletVersion}/dist/leaflet.css`;
-            document.head.appendChild(css);
-
+            css.href = dist + "leaflet.css";
             const script = document.createElement("script");
-            script.src = `https://unpkg.com/leaflet@${leafletVersion}/dist/leaflet.js`;
+            script.src = dist + "leaflet.js";
             script.onload = () => resolve(window.L);
-            script.onerror = () => reject(new Error("Leaflet konnte nicht geladen werden."));
-            document.head.appendChild(script);
+            script.onerror = () => {
+                css.remove();
+                script.remove();
+                reject(new Error("Leaflet konnte nicht geladen werden."));
+            };
+            document.head.append(css, script);
+        }).catch(error => {
+            leafletLoading = undefined;
+            throw error;
         });
-
         return leafletLoading;
     }
 
-    function osmAllowed() {
-        if (!visible) {
-            return true;
-        }
-
-        const manager = window.klaro?.getManager?.();
-        return Boolean(manager?.getConsent?.("osm"));
+    function change(next) {
+        decision = next;
+        banner.hidden = Boolean(next) || dialog.open;
+        document.dispatchEvent(new CustomEvent("rcm-consent-change"));
     }
 
-    window.RCM_CONSENT = {
-        visible,
-        privacyUrl,
-        showSettings() {
-            window.klaro?.show?.();
-        },
-        osmAllowed,
-        loadLeaflet,
-        campaiAllowed() {
-            return !visible || campaiConsent;
-        },
-        komootAllowed() {
-            return komootConsent;
-        },
-        whenOsmAllowed(onAllow, onDeny) {
-            let started = false;
-            let denied = false;
-
-            const apply = () => {
-                if (osmAllowed()) {
-                    if (started) {
-                        return;
-                    }
-                    started = true;
-                    loadLeaflet().then(onAllow).catch((error) => {
-                        console.error(error);
-                        onDeny?.();
-                    });
-                    return;
-                }
-
-                if (!denied) {
-                    denied = true;
-                    onDeny?.();
-                }
-            };
-
-            consentListeners.add(apply);
-            apply();
+    function save(choice) {
+        const permissions = Object.fromEntries(Object.keys(services).map(id => [
+            id, choice === "all" || (choice === "selection" && dialog.querySelector("#rcm-service-" + id).checked)
+        ]));
+        const next = {permissions, expiresAt: Date.now() + lifetime};
+        try {
+            localStorage.setItem(key, JSON.stringify(next));
+            storageUnavailable = false;
+        } catch {
+            // Decisions still apply to this page when browser storage is blocked.
+            storageUnavailable = true;
         }
-    };
+        change(next);
+        if (dialog.open) dialog.close();
+    }
 
-    if (!visible) {
-        return;
+    function showSettings() {
+        if (dialog.open) return;
+        previousFocus = document.activeElement;
+        for (const id of Object.keys(services)) dialog.querySelector("#rcm-service-" + id).checked = allowed(id);
+        banner.hidden = true;
+        dialog.showModal();
     }
 
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = new URL("consent.css", siteRoot).href;
-    document.head.appendChild(css);
+    css.href = new URL("consent.css?v=rcm-1", root).href;
+    document.head.append(css);
 
-    window.klaroConfig = {
-        version: 1,
-        elementID: "klaro",
-        additionalClass: "rcm-klaro",
-        storageMethod: "cookie",
-        cookieName: "klaro",
-        cookieExpiresAfterDays: 365,
-        default: false,
-        mustConsent: false,
-        acceptAll: true,
-        hideDeclineAll: false,
-        hideLearnMore: false,
-        htmlTexts: true,
-        disablePoweredBy: true,
-        lang: "de",
-        privacyPolicy: privacyUrl,
-        translations: {
-            de: {
-                privacyPolicyUrl: privacyUrl,
-                consentModal: {
-                    title: "Cookies und Dienste",
-                    description: "Lege fest, welche Dienste wir laden dürfen. Notwendig ist nur die Speicherung deiner Auswahl."
-                },
-                consentNotice: {
-                    description: "Die externen Dienste OpenStreetMap, Komoot und Campai laden wir erst, wenn du zustimmst. Details stehen in der {privacyPolicy}.",
-                    learnMore: "Einstellungen"
-                },
-                purposes: {
-                    essential: "Notwendig",
-                    functional: "Karte",
-                    booking: "Trainingsbuchung"
-                },
-                purposeItem: {
-                    service: "Dienst",
-                    services: "Dienste"
-                },
-                ok: "Akzeptieren",
-                save: "Auswahl speichern",
-                decline: "Ablehnen",
-                close: "Schließen",
-                acceptAll: "Akzeptieren",
-                acceptSelected: "Speichern",
-                service: {
-                    disableAll: {
-                        title: "Alle Dienste",
-                        description: "Mit diesem Schalter kannst du alle optionalen Dienste an- oder ausschalten."
-                    },
-                    optOut: {
-                        title: "(Opt-out)",
-                        description: "Dieser Dienst wird standardmäßig geladen."
-                    },
-                    required: {
-                        title: "(immer aktiv)",
-                        description: "Dieser Dienst ist immer erforderlich."
-                    }
-                },
-                contextualConsent: {
-                    acceptAlways: "Immer erlauben",
-                    acceptOnce: "Diesmal erlauben",
-                    description: "Soll {title} geladen werden?"
-                },
-                privacyPolicy: {
-                    name: "Datenschutzerklärung",
-                    text: "Mehr dazu in unserer {privacyPolicy}."
-                },
-                poweredBy: "",
-                consent: {
-                    title: "Einwilligungsspeicher",
-                    description: "Speichert, welche Dienste du erlaubt oder abgelehnt hast."
-                },
-                campai: {
-                    title: "Campai Buchungssystem",
-                    description: "Externe Buchungsansicht für das funktionelle Training. Beim Laden werden deine IP-Adresse und technische Browserdaten an Campai übermittelt."
-                },
-                komoot: {
-                    title: "Komoot-Routenkarte",
-                    description: "Zeigt die Route des Silvester Rides an. Beim Laden wird eine Verbindung zu Komoot hergestellt."
-                },
-                osm: {
-                    title: "OpenStreetMap",
-                    description: "Interaktive Karten für Fotomap und Explorer Challenge. Dabei wird deine IP-Adresse an OpenStreetMap und unpkg übermittelt."
-                }
-            }
-        },
-        services: [
-            {
-                name: "komoot",
-                title: "Komoot-Routenkarte",
-                purposes: ["functional"],
-                default: false,
-                callback(consent) {
-                    komootConsent = consent === true;
-                    queueMicrotask(dispatchConsentChange);
-                }
-            },
-            {
-                name: "campai",
-                title: "Campai Buchungssystem",
-                purposes: ["booking"],
-                default: false,
-                required: false,
-                callback(consent) {
-                    campaiConsent = consent === true;
-                    // Erst nach Klaros Initialisierung benachrichtigen. So funktionieren
-                    // auch gespeicherte Freigaben und spätere Widerrufe zuverlässig.
-                    queueMicrotask(dispatchConsentChange);
-                }
-            },
-            {
-                name: "consent",
-                title: "Einwilligungsspeicher",
-                purposes: ["essential"],
-                required: true,
-                cookies: ["klaro"]
-            },
-            {
-                name: "osm",
-                title: "OpenStreetMap",
-                purposes: ["functional"],
-                default: false,
-                callback(consent) {
-                    if (typeof consent === "boolean") {
-                        dispatchConsentChange();
-                    }
-                }
-            }
-        ]
-    };
+    const banner = document.createElement("section");
+    banner.className = "rcm-consent rcm-consent-banner";
+    banner.setAttribute("aria-labelledby", "rcm-consent-title");
+    banner.innerHTML = `
+        <div>
+            <h2 id="rcm-consent-title">Cookies & externe Inhalte</h2>
+            <p>Wir laden optionale Karten, Buchungsformulare und Umfragen erst mit deiner Zustimmung. Deine Auswahl kannst du unten auf jeder Seite ändern.</p>
+        </div>
+        <div class="rcm-consent-actions">
+            <button type="button" data-choice="none">Nur notwendige</button>
+            <button type="button" data-choice="settings">Einstellungen</button>
+            <button type="button" data-choice="all">Alle akzeptieren</button>
+        </div>`;
 
-    const script = document.createElement("script");
-    script.src = new URL("vendor/klaro/klaro-no-css.js", siteRoot).href;
-    script.onload = () => {
-        const manager = window.klaro?.getManager?.();
-        manager?.watch?.({
-            update(obj, name) {
-                if (name === "saveConsents" || name === "applyConsents" || name === "consents") {
-                    dispatchConsentChange();
-                }
-            }
+    const dialog = document.createElement("dialog");
+    dialog.className = "rcm-consent rcm-consent-dialog";
+    dialog.setAttribute("aria-labelledby", "rcm-settings-title");
+    dialog.innerHTML = `
+        <div class="rcm-consent-header">
+            <h2 id="rcm-settings-title">Cookie-Einstellungen</h2>
+            <button type="button" data-choice="close" autofocus>Schließen</button>
+        </div>
+        <p>Wenn ein externer Dienst geladen wird, erhält der Anbieter unter anderem deine IP-Adresse. Details findest du in der <a class="rcm-consent-privacy">Datenschutzerklärung</a>.</p>
+        <div class="rcm-consent-services">
+            <div class="rcm-consent-service">
+                <strong>Notwendige Funktionen</strong><span>Immer aktiv</span>
+                <small>Speichert deine Auswahl und hält dich nach der Anmeldung im Explorer eingeloggt.</small>
+            </div>
+            ${Object.entries(services).map(([id, [name, description]]) => `
+                <label class="rcm-consent-service" for="rcm-service-${id}">
+                    <strong>${name}</strong>
+                    <input type="checkbox" id="rcm-service-${id}">
+                    <small>${description}</small>
+                </label>`).join("")}
+        </div>
+        <div class="rcm-consent-actions">
+            <button type="button" data-choice="none">Nur notwendige</button>
+            <button type="button" data-choice="selection">Auswahl speichern</button>
+            <button type="button" data-choice="all">Alle akzeptieren</button>
+        </div>`;
+    dialog.querySelector(".rcm-consent-privacy").href = privacyUrl;
+
+    for (const surface of [banner, dialog]) {
+        surface.addEventListener("click", event => {
+            const choice = event.target.closest("[data-choice]")?.dataset.choice;
+            if (choice === "settings") showSettings();
+            else if (choice === "close") dialog.close();
+            else if (choice) save(choice);
         });
-        dispatchConsentChange();
-        addSettingsLink();
-    };
-    document.head.appendChild(script);
-
-    function addSettingsLink() {
-        const footer = document.querySelector(".footer-links");
-        if (!footer || footer.querySelector("[data-consent-settings]")) {
-            return;
-        }
-
-        const pipe = document.createElement("span");
-        pipe.className = "pipe";
-        pipe.textContent = " | ";
-
-        const link = document.createElement("a");
-        link.href = "#";
-        link.dataset.consentSettings = "true";
-        link.textContent = "Cookies";
-        link.addEventListener("click", (event) => {
-            event.preventDefault();
-            window.RCM_CONSENT.showSettings();
-        });
-
-        footer.append(pipe, link);
     }
+    dialog.addEventListener("close", () => {
+        banner.hidden = Boolean(decision);
+        if (previousFocus?.isConnected && !previousFocus.closest("[hidden]")) previousFocus.focus();
+        else if (previousFocus && !banner.hidden) banner.querySelector("[data-choice='settings']").focus();
+        else settingsLink.focus();
+        previousFocus = null;
+    });
+    function syncStorage() {
+        if (!storageUnavailable) {
+            const next = readDecision();
+            if (JSON.stringify(next) !== JSON.stringify(decision)) change(next);
+        }
+    }
+    window.addEventListener("storage", event => {
+        if (event.key === key || event.key === null) syncStorage();
+    });
+    window.addEventListener("pageshow", syncStorage);
+    window.addEventListener("focus", syncStorage);
+
+    const footer = document.querySelector(".footer-links") ?? document.querySelector("footer");
+    const settingsLink = document.createElement("button");
+    settingsLink.type = "button";
+    settingsLink.className = "rcm-consent-link";
+    settingsLink.dataset.consentSettings = "";
+    settingsLink.textContent = "Cookie-Einstellungen";
+    settingsLink.addEventListener("click", showSettings);
+    footer?.append(settingsLink);
+    if (!footer) {
+        settingsLink.classList.add("rcm-consent-floating");
+        document.body.append(settingsLink);
+    }
+
+    banner.hidden = Boolean(decision);
+    document.body.append(banner, dialog);
+    window.RCM_CONSENT = {
+        showSettings,
+        loadLeaflet,
+        osmAllowed: () => allowed("osm"),
+        komootAllowed: () => allowed("komoot"),
+        campaiAllowed: () => allowed("campai"),
+        tallyAllowed: () => allowed("tally")
+    };
+
+    // Old Klaro permissions do not carry over to the expanded set of services.
+    document.cookie = "klaro=; Max-Age=0; Path=/; SameSite=Lax";
+    if (new URLSearchParams(location.search).get("consent") === "1") showSettings();
 })();

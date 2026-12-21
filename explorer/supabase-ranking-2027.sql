@@ -1,36 +1,131 @@
 -- Run after supabase-explorer.sql and supabase-pilot-2027.sql.
 begin;
 
--- Keep earlier diary entries and enable uploads for all 30 current checkpoints.
-alter table public.explorer_visits
-    drop constraint if exists explorer_visits_checkpoint_id_check;
+-- Only assign administrators through the SQL Editor. Do not use editable user metadata for roles.
+create table if not exists public.explorer_admins (
+    user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.explorer_admins enable row level security;
+revoke all on public.explorer_admins from public, anon, authenticated;
+
+-- After running this script, grant access with the UID from Authentication > Users:
+-- insert into public.explorer_admins (user_id) values ('DEINE-USER-UID') on conflict do nothing;
+create or replace function public.explorer_is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.explorer_admins a where a.user_id = (select auth.uid())
+    );
+$$;
+revoke execute on function public.explorer_is_admin() from public, anon, authenticated;
+grant execute on function public.explorer_is_admin() to authenticated;
+
+create table if not exists public.explorer_checkpoints (
+    id text primary key default gen_random_uuid()::text,
+    sort_order bigint generated always as identity,
+    name text not null check (char_length(btrim(name)) between 1 and 100),
+    category text not null check (char_length(btrim(category)) between 1 and 80),
+    lat double precision not null check (lat between -90 and 90),
+    lon double precision not null check (lon between -180 and 180),
+    radius integer not null check (radius between 10 and 2000),
+    description text not null check (char_length(btrim(description)) between 1 and 600),
+    active boolean not null default true,
+    -- 50 base points + one point per full km from Sternbrücke, capped at 25.
+    points integer generated always as (
+        50 + least(25, floor(12742 * asin(sqrt(least(1.0,
+            power(sin(radians(lat - 52.11629) / 2), 2)
+            + cos(radians(52.11629::double precision)) * cos(radians(lat))
+              * power(sin(radians(lon - 11.63188) / 2), 2)
+        ))))::integer)
+    ) stored
+);
+alter table public.explorer_checkpoints enable row level security;
+revoke all on public.explorer_checkpoints from public, anon, authenticated;
+grant select on public.explorer_checkpoints to authenticated;
+grant insert (name, category, lat, lon, radius, description) on public.explorer_checkpoints to authenticated;
+
+drop policy if exists "Read active Explorer checkpoints" on public.explorer_checkpoints;
+create policy "Read active Explorer checkpoints" on public.explorer_checkpoints
+    for select to authenticated using (active);
+drop policy if exists "Add Explorer checkpoints as admin" on public.explorer_checkpoints;
+create policy "Add Explorer checkpoints as admin" on public.explorer_checkpoints
+    for insert to authenticated with check ((select public.explorer_is_admin()));
+
+insert into public.explorer_checkpoints (id, name, category, lat, lon, radius, description) values
+    ('sternbruecke', 'Sternbrücke', 'Magdeburg · Brückenbau', 52.11629, 11.63188, 100, 'Fotografiere den Brückenbogen vom Westufer am Hammersteinweg. Halte abseits des Radwegs an.'),
+    ('wartberg', 'Bismarckturm Wartberg', 'Hohe Börde · Aussicht', 52.15128, 11.48471, 50, 'Fotografiere den Turm von außen und nimm ein Stück Bördelandschaft mit ins Bild. Du musst nicht auf den Turm.'),
+    ('trogbruecke', 'Wasserstraßenkreuz · Trogbrücke', 'Hohenwarthe · Wasserbau', 52.23056, 11.70421, 120, 'Zeige die Trogbrücke vom Elberadweg am Ostufer nahe dem Radlerparkplatz. Vielleicht passt auch der große Bilderrahmen ins Motiv.'),
+    ('pretzien', 'Pretziener Wehr', 'Pretzien · Wasserbau', 52.03919, 11.82811, 85, 'Suche vom öffentlichen Uferweg aus eine Perspektive, in der man die Konstruktion des Wehrs erkennt.'),
+    ('poemmelte', 'Ringheiligtum Pömmelte', 'Pömmelte · Archäologie', 51.99711, 11.79969, 110, 'Halte vom Besucherweg aus einen Ausschnitt der hölzernen Pfostenringe fest.'),
+    ('kalimandscharo', 'Kalimandscharo', 'Zielitz · Aussicht', 52.31294, 11.68636, 500, 'Fotografiere die Kalihalde von einem öffentlich zugänglichen, sicheren Haltepunkt in der Nähe des Infopoints. Bleib außerhalb des Werksgeländes und beachte die Beschilderung. Ein Aufstieg ist nicht nötig.'),
+    ('hundisburg', 'Schloss Hundisburg', 'Hundisburg · Schloss', 52.24933, 11.40025, 120, 'Fotografiere das Schloss von der öffentlichen Zufahrt aus. Suche dir einen Blick, der einen Turm oder die Fassade gut zeigt.'),
+    ('egeln', 'Wasserburg Egeln', 'Egeln · Burg', 51.94397, 11.43761, 100, 'Finde außen an der Anlage ein Motiv mit Burgmauer, Tor oder Wassergraben. Ein Museumsbesuch ist nicht nötig.'),
+    ('salzblume', 'Salzblume', 'Schönebeck · Kunst', 52.02314, 11.74042, 60, 'Fotografiere die stählernen Segel von der Elbuferpromenade aus. Wenn du magst, nimm die Elbe mit ins Bild.'),
+    ('leitzkau', 'Schloss Leitzkau', 'Leitzkau · Schloss', 52.06239, 11.94936, 110, 'Halte die Schlossanlage vom öffentlichen Zugang aus fest. Ein Foto der Fassade, des Tors oder der ehemaligen Stiftskirche genügt.'),
+    ('domplatz', 'Domplatz', 'Magdeburg · Stadtgeschichte', 52.126, 11.634, 85, 'Fotografiere die Domtürme vom Domplatz. Such dir einen Bildausschnitt, der Platz und Kirche verbindet.'),
+    ('hubbruecke', 'Hubbrücke', 'Magdeburg · Brückenbau', 52.12028, 11.63639, 140, 'Fotografiere die Hubportale von einer frei zugänglichen Uferseite. Du musst nicht auf die Brücke.'),
+    ('rothensee', 'Schiffshebewerk Rothensee', 'Magdeburg · Wasserbau', 52.22472, 11.67181, 120, 'Fotografiere den Trog oder einen der Türme vom öffentlichen Weg am Hebewerk.'),
+    ('windmuehle', 'Bockwindmühle Hohenwarthe', 'Hohenwarthe · Mühle', 52.21847, 11.71367, 90, 'Nimm die Flügel der Mühle und ein Stück vom Weinberg ins Bild. Bleib auf dem öffentlichen Weg.'),
+    ('wolmirstedt', 'Schlossdomäne Wolmirstedt', 'Wolmirstedt · Burg', 52.24628, 11.62681, 100, 'Fotografiere vom öffentlichen Zugang aus einen Teil der Schlossdomäne, etwa die Mauern der Kapelle.'),
+    ('veltheimsburg', 'Veltheimsburg', 'Bebertal · Burg', 52.23944, 11.33056, 140, 'Suche auf dem öffentlichen Weg eine Perspektive, aus der Burg oder Turm zu sehen sind.'),
+    ('ummendorf', 'Burg Ummendorf', 'Ummendorf · Burg', 52.15514, 11.18267, 100, 'Setz den Bergfried oder das Burgtor von der Straße aus ins Bild.'),
+    ('altenhausen', 'Schloss Altenhausen', 'Altenhausen · Schloss', 52.26278, 11.254, 125, 'Fotografiere Schloss oder Turm von der öffentlichen Zufahrt aus. Du musst nicht in den Hof.'),
+    ('wanzleben', 'Burg Wanzleben', 'Wanzleben · Burg', 52.06481, 11.4435, 110, 'Finde am öffentlichen Zugang einen Blick auf das Burgtor oder den Bergfried.'),
+    ('oschersleben', 'Burg Oschersleben', 'Oschersleben · Burg', 52.02425, 11.22503, 100, 'Fotografiere die Außenmauer oder den Eingang der Burg vom öffentlichen Straßenraum aus.'),
+    ('hoetensleben', 'Grenzdenkmal Hötensleben', 'Hötensleben · Zeitgeschichte', 52.12267, 11.01325, 130, 'Halte von einem Besucherweg aus ein sichtbares Detail der erhaltenen Grenzanlagen fest.'),
+    ('gardelegen', 'Rathaus Gardelegen', 'Gardelegen · Altstadt', 52.52639, 11.3925, 90, 'Fotografiere den Rathausturm vom Marktplatz und nimm den Stadtplatz mit ins Bild.'),
+    ('bismarckturm-burg', 'Bismarckturm Burg', 'Burg · Aussicht', 52.27564, 11.87261, 80, 'Fotografiere den Aussichtsturm am Flämingberg vom Weg aus. Eine Besteigung ist nicht nötig.'),
+    ('jerichow', 'Kloster Jerichow', 'Jerichow · Backsteinromanik', 52.50228, 12.01583, 140, 'Fotografiere die beiden Türme vom öffentlichen Bereich vor der Klosteranlage.'),
+    ('zerbst', 'Schlossruine Zerbst', 'Zerbst · Schloss', 51.96389, 12.08181, 125, 'Fotografiere vom öffentlichen Zugang aus ein Detail der erhaltenen Schlossfassade.'),
+    ('barby', 'Elbbrücke Barby', 'Barby · Brückenbau', 51.97861, 11.88444, 200, 'Fotografiere die ehemalige Eisenbahnbrücke vom erlaubten Uferweg oder vom öffentlichen Steg, falls er geöffnet ist.'),
+    ('gradierwerk', 'Gradierwerk Bad Salzelmen', 'Schönebeck · Salzgeschichte', 51.99903, 11.72339, 110, 'Halte die Reisigwand oder den Uhrturm vom öffentlichen Weg im Kurpark aus fest.'),
+    ('bernburg', 'Schloss Bernburg', 'Bernburg · Schloss', 51.79389, 11.73444, 140, 'Fotografiere den Eulenspiegelturm oder eine Fassade vom öffentlichen Zugang am Schlossberg.'),
+    ('ploetzkau', 'Schloss Plötzkau', 'Plötzkau · Schloss', 51.74414, 11.68856, 125, 'Such dir auf dem öffentlichen Zugang einen Blick auf den Schlossbau oder den Turm.'),
+    ('koethen', 'Schloss Köthen', 'Köthen · Schloss', 51.75361, 11.97667, 130, 'Fotografiere von außen den Schlosszugang oder einen markanten Teil der Fassade.')
+on conflict (id) do nothing;
+
+-- Preserve old demo visits without making these locations available for new submissions.
+insert into public.explorer_checkpoints (id, name, category, lat, lon, radius, description, active) values
+    ('dom', 'Magdeburger Dom', 'Vorschau', 52.1257, 11.6340, 50, 'Ehemaliger Vorschau-Checkpoint.', false),
+    ('rotehorn', 'Stadtpark Rotehorn', 'Vorschau', 52.1198, 11.6495, 90, 'Ehemaliger Vorschau-Checkpoint.', false),
+    ('hafen', 'Treffpunkt Wissenschaftshafen', 'Vorschau', 52.1482, 11.6581, 80, 'Ehemaliger Vorschau-Checkpoint.', false),
+    ('stern', 'Spur am Stern', 'Vorschau', 52.1116, 11.6295, 50, 'Ehemaliger Vorschau-Checkpoint.', false)
+on conflict (id) do nothing;
 
 alter table public.explorer_visits
-    add constraint explorer_visits_checkpoint_id_check check (checkpoint_id in (
-        'dom', 'rotehorn', 'hafen', 'stern', 'sternbruecke',
-        'wartberg', 'trogbruecke', 'pretzien', 'poemmelte', 'kalimandscharo',
-        'hundisburg', 'egeln', 'salzblume', 'leitzkau', 'domplatz',
-        'hubbruecke', 'rothensee', 'windmuehle', 'wolmirstedt', 'veltheimsburg',
-        'ummendorf', 'altenhausen', 'wanzleben', 'oschersleben', 'hoetensleben',
-        'gardelegen', 'bismarckturm-burg', 'jerichow', 'zerbst', 'barby',
-        'gradierwerk', 'bernburg', 'ploetzkau', 'koethen'
+    drop constraint if exists explorer_visits_checkpoint_id_check,
+    drop constraint if exists explorer_visits_checkpoint_id_fkey;
+
+alter table public.explorer_visits
+    add constraint explorer_visits_checkpoint_id_fkey foreign key (checkpoint_id)
+        references public.explorer_checkpoints (id);
+
+alter table public.explorer_visits add column if not exists captured_on date;
+alter table public.explorer_visits drop constraint if exists explorer_visits_capture_date_check;
+alter table public.explorer_visits add constraint explorer_visits_capture_date_check
+    check (captured_on >= date '2026-12-01');
+
+grant insert (captured_on), update (photo, captured_on) on public.explorer_visits to authenticated;
+
+drop policy if exists "Create own Explorer visits" on public.explorer_visits;
+create policy "Create own Explorer visits" on public.explorer_visits
+    for insert to authenticated
+    with check ((select auth.uid()) = user_id and captured_on is not null and exists (
+        select 1 from public.explorer_checkpoints c where c.id = checkpoint_id and c.active
     ));
 
-create table if not exists public.explorer_ranking_profiles (
-    user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
-    nickname text not null check (nickname = btrim(nickname) and char_length(nickname) between 2 and 24)
-);
-
-alter table public.explorer_ranking_profiles enable row level security;
-revoke all on public.explorer_ranking_profiles from public, anon, authenticated;
-grant select, delete on public.explorer_ranking_profiles to authenticated;
-grant insert (user_id, nickname), update (nickname) on public.explorer_ranking_profiles to authenticated;
-
-drop policy if exists "Manage own ranking profile" on public.explorer_ranking_profiles;
-create policy "Manage own ranking profile" on public.explorer_ranking_profiles
-    for all to authenticated
-    using ((select auth.uid()) = user_id)
-    with check ((select auth.uid()) = user_id);
+-- A legacy visit may be replaced once with a dated photo.
+drop policy if exists "Replace undated Explorer photo" on public.explorer_visits;
+create policy "Replace undated Explorer photo" on public.explorer_visits
+    for update to authenticated
+    using ((select auth.uid()) = user_id and captured_on is null)
+    with check ((select auth.uid()) = user_id and captured_on is not null and exists (
+        select 1 from public.explorer_checkpoints c where c.id = checkpoint_id and c.active
+    ));
 
 create or replace function public.explorer_ranking_2027()
 returns table (place bigint, nickname text, points bigint, checkpoints bigint, is_self boolean)
@@ -39,46 +134,18 @@ stable
 security definer
 set search_path = ''
 as $$
-    -- Points derived from 50 + min(25, floor(distance_km)) in challenge.js.
-    with checkpoint_points(checkpoint_id, points) as (values
-        ('sternbruecke', 50),
-        ('wartberg', 60),
-        ('trogbruecke', 63),
-        ('pretzien', 65),
-        ('poemmelte', 67),
-        ('kalimandscharo', 72),
-        ('hundisburg', 71),
-        ('egeln', 73),
-        ('salzblume', 62),
-        ('leitzkau', 72),
-        ('domplatz', 51),
-        ('hubbruecke', 50),
-        ('rothensee', 62),
-        ('windmuehle', 62),
-        ('wolmirstedt', 64),
-        ('veltheimsburg', 74),
-        ('ummendorf', 75),
-        ('altenhausen', 75),
-        ('wanzleben', 64),
-        ('oschersleben', 75),
-        ('hoetensleben', 75),
-        ('gardelegen', 75),
-        ('bismarckturm-burg', 74),
-        ('jerichow', 75),
-        ('zerbst', 75),
-        ('barby', 73),
-        ('gradierwerk', 64),
-        ('bernburg', 75),
-        ('ploetzkau', 75),
-        ('koethen', 75)
-    ),
-    totals as (
-        select p.user_id, p.nickname, sum(c.points) as points, count(*) as checkpoints
-        from public.explorer_ranking_profiles p
-        join public.explorer_visits v on v.user_id = p.user_id
-        join checkpoint_points c on c.checkpoint_id = v.checkpoint_id
-        where (select auth.uid()) is not null
-        group by p.user_id, p.nickname
+    with totals as (
+        select u.id as user_id,
+               coalesce(nullif(concat_ws(' ',
+                   nullif(btrim(u.raw_user_meta_data->>'first_name'), ''),
+                   nullif(btrim(u.raw_user_meta_data->>'last_name'), '')
+               ), ''), 'Explorer ohne Namensangabe') as nickname,
+               coalesce(sum(c.points), 0) as points, count(c.id) as checkpoints
+        from auth.users u
+        left join public.explorer_visits v on v.user_id = u.id and v.captured_on >= date '2026-12-01'
+        left join public.explorer_checkpoints c on c.id = v.checkpoint_id and c.active
+        where (select auth.uid()) is not null and u.email_confirmed_at is not null
+        group by u.id, u.raw_user_meta_data
     )
     select rank() over (order by t.points desc), t.nickname, t.points, t.checkpoints,
            t.user_id = (select auth.uid())

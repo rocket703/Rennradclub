@@ -52,3 +52,45 @@
 
 .challenge-steps { padding-left: 1.5rem; }
 .challenge-steps li { padding-left: .25rem; margin-block: .6rem; line-height: 1.5; }
+
+.explorer .upload-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: center;
+    background: var(--ink);
+    color: #fff;
+}
+.explorer .upload-panel h2 { color: inherit; }
+#upload-button { min-height: 52px; background: white; }
+#upload-button:disabled { opacity: .65; cursor: default; }
+.upload-panel #feedback { grid-column: 1 / -1; margin: 0; }
+.upload-panel #feedback:empty { display: none; }
+@media (max-width: 640px) {
+    .explorer .upload-panel { grid-template-columns: 1fr; }
+    #upload-button { width: 100%; }
+}
+
+#admin-link { display: inline-block; margin-inline-start: .65rem; }
+#admin-fields {
+    display: grid;
+    gap: .55rem;
+    max-width: 36rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+#admin-fields :is(input, textarea) {
+    width: 100%;
+    min-height: 44px;
+    padding: .6rem .75rem;
+    border: 1px solid #879bb2;
+    border-radius: 8px;
+    font: inherit;
+}
+#admin-fields small { text-transform: none; letter-spacing: normal; }
+#admin-fields button {
+    margin-top: .5rem;
+    background: var(--ink);
+    color: #fff;
+}

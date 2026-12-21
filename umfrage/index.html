@@ -152,18 +152,18 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
           </div>
           <h3>Bereit für die Umfrage?</h3>
-          <p>Mit einem Klick öffnest du die Umfrage direkt hier auf der Vereinswebsite. Dazu laden wir Inhalte des Dienstes Tally nach.</p>
-          <button class="primary-btn" id="load-tally" type="button">Umfrage jetzt laden</button>
+          <p>Erlaube den Dienst Tally in den Cookie-Einstellungen, um die Umfrage direkt auf der Vereinswebsite zu öffnen.</p>
+          <button class="primary-btn" id="load-tally" type="button">Cookie-Einstellungen öffnen</button>
           <p class="fineprint">Beim Laden stellt dein Browser eine Verbindung zu Tally her; dabei können technische Daten wie deine IP-Adresse übertragen werden. Weitere Informationen findest du in unserer <a href="../Datenschutz/">Datenschutzerklärung</a> sowie bei <a href="https://tally.so/privacy" target="_blank" rel="noopener noreferrer">Tally</a>.</p>
         </div>
 
         <div class="embed-wrap" id="survey-embed" hidden>
           <iframe
             id="tally-frame"
-            data-tally-src="https://tally.so/embed/xVJDAk?alignLeft=1&amp;hideTitle=1&amp;transparentBackground=1&amp;dynamicHeight=1"
+            data-src="https://tally.so/embed/xVJDAk?alignLeft=1&amp;hideTitle=1&amp;transparentBackground=1&amp;dynamicHeight=1"
             loading="lazy"
             width="100%"
-            height="2729"
+            height="760"
             frameborder="0"
             marginheight="0"
             marginwidth="0"
@@ -184,6 +184,7 @@
     </div>
   </footer>
 
+  <script src="../consent.js?v=rcm-1"></script>
   <script src="../navigation.js?v=explorer-info"></script>
   <script>
     (function () {
@@ -191,39 +192,19 @@
       const gate = document.getElementById('survey-gate');
       const wrapper = document.getElementById('survey-embed');
       const frame = document.getElementById('tally-frame');
-      const scriptUrl = 'https://tally.so/widgets/embed.js';
+      const consent = window.RCM_CONSENT;
 
-      function fallback() {
-        if (!frame.getAttribute('src')) frame.src = frame.dataset.tallySrc;
-      }
-      function initialize() {
-        if (window.Tally && typeof window.Tally.loadEmbeds === 'function') {
-          window.Tally.loadEmbeds();
-        } else {
-          fallback();
-        }
+      function updateSurvey() {
+        const allowed = consent?.tallyAllowed() === true;
+        gate.hidden = allowed;
+        wrapper.hidden = !allowed;
+        if (allowed && !frame.hasAttribute("src")) frame.src = frame.dataset.src;
+        if (!allowed) frame.removeAttribute("src");
       }
 
-      button.addEventListener('click', function () {
-        gate.hidden = true;
-        wrapper.hidden = false;
-
-        if (window.Tally) {
-          initialize();
-          return;
-        }
-        let script = document.querySelector('script[src="' + scriptUrl + '"]');
-        if (!script) {
-          script = document.createElement('script');
-          script.src = scriptUrl;
-          script.onload = initialize;
-          script.onerror = fallback;
-          document.body.appendChild(script);
-        } else {
-          script.addEventListener('load', initialize, { once: true });
-          script.addEventListener('error', fallback, { once: true });
-        }
-      });
+      button.addEventListener("click", () => consent?.showSettings());
+      document.addEventListener("rcm-consent-change", updateSurvey);
+      updateSurvey();
     }());
   </script>
 </body>
