@@ -22,13 +22,12 @@
         el("bar").max = Math.max(1, checkpoints.length);
         el("bar").value = active.length;
         el("badges").textContent = active.length && active.length === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : active.length ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
-        el("places").replaceChildren(...checkpoints.map(c => {
+        const places = el("places");
+        places.disabled = !checkpoints.length;
+        places.replaceChildren(...checkpoints.map(c => {
             const earned = collected.has(c.id);
-            const button = node("button",(earned?"✓ ":"")+c.name);
-            button.setAttribute("aria-pressed",String(cp?.id===c.id));
-            button.onclick = () => select(c);
             markers.get(c.id)?.setStyle({fillColor:earned?"#148354":"#164782",radius:c.id===cp?.id?11:8});
-            return button;
+            return new Option((earned?"✓ ":"")+c.name, c.id, false, c.id === cp?.id);
         }));
         el("detail").hidden = !cp;
         el("category").textContent = cp?.category ?? "";
@@ -177,6 +176,10 @@
         } catch { el("mapText").textContent = "Karte nicht verfügbar. Du kannst alle Orte über die Liste auswählen."; }
     }
     el("settings").onclick = () => window.RCM_CONSENT.showSettings();
+    el("places").onchange = event => {
+        const checkpoint = checkpoints.find(cp => cp.id === event.target.value);
+        if (checkpoint) select(checkpoint);
+    };
     el("diary-retry").onclick = () => refresh();
     document.addEventListener("explorer-account-change", event => {
         account = event.detail;

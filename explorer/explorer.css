@@ -50,8 +50,55 @@
 .checkpoint-task h4 { margin: 0; }
 .checkpoint-task p { margin: 4px 0 0; }
 
-.challenge-steps { padding-left: 1.5rem; }
-.challenge-steps li { padding-left: .25rem; margin-block: .6rem; line-height: 1.5; }
+.challenge-steps { padding-left: 1.45rem; }
+.challenge-steps li { padding-left: .25rem; margin-block: .75rem; line-height: 1.5; }
+.challenge-steps li::marker { font-weight: 750; }
+
+@media (min-width: 860px) {
+    .explorer-start:has(#how-to-play:not([hidden])) {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+    }
+}
+
+.challenge-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 14px;
+}
+.challenge-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #d5e0ec;
+    background: white;
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+}
+.challenge-links a:hover { background: #edf2f8; }
+.checkpoint-picker { display: grid; gap: 5px; margin-bottom: 12px; }
+.checkpoint-picker label { font-weight: 700; }
+.explorer .checkpoint-picker #places {
+    display: block;
+    margin: 0;
+    min-height: 44px;
+    width: 100%;
+    background: white;
+    color: var(--ink);
+    border: 1px solid #879bb2;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+}
+.scoring-rules { margin-block: 14px; }
+.scoring-rules summary { cursor: pointer; font-weight: 700; }
+.explorer .upload-panel small { text-transform: none; letter-spacing: normal; font-size: .9rem; }
 
 .explorer .upload-panel {
     display: grid;

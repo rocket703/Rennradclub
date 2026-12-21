@@ -30,6 +30,10 @@
         password.autocomplete = signup ? "new-password" : "current-password";
         password.minLength = signup ? 8 : 0;
         el("account-password-hint").hidden = !signup;
+        el("account-ranking-note").hidden = !signup;
+        el("account-intro").textContent = signup
+            ? "Bestätige nach der Registrierung deine E-Mail-Adresse."
+            : "Neu dabei? Erstelle ein Konto, um mitzumachen.";
         el("account-submit").textContent = signup ? "Registrieren" : "Anmelden";
         el("account-mode").textContent = signup ? "Zur Anmeldung" : "Konto erstellen";
         el("account-forgot").hidden = signup;
@@ -46,8 +50,10 @@
             .filter(name => typeof name === "string" && name.trim()).join(" ");
         el("account-user").textContent = signedIn ? fullName || session.user.email : "";
         el("challenge-content").hidden = !signedIn;
-        el("challenge-link").href = signedIn ? "#entdecken" : "#konto";
-        el("challenge-link").textContent = signedIn ? "Checkpoints entdecken ↓" : "Zum Explorer-Konto ↓";
+        el("how-to-play").hidden = signedIn || recovering;
+        el("account-intro").hidden = signedIn || recovering;
+        el("challenge-link").href = signedIn ? "#foto-upload" : "#konto";
+        el("challenge-link").textContent = signedIn ? "Foto hochladen" : recovering ? "Neues Passwort setzen" : "Jetzt mitmachen";
         const userId = signedIn ? session.user.id : undefined;
         if (userId !== activeUserId) {
             activeUserId = userId;
