@@ -1,5 +1,5 @@
 (() => {
-    const {retiredNames,distance,thumbnail,capturedOn,score,formatPoints} = ExplorerChallenge;
+    const {retiredNames,distance,photoFormat,readPhotoMetadata,thumbnail,capturedOn,score,formatPoints} = ExplorerChallenge;
     const firstCaptureDay = "2026-12-01";
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
@@ -149,17 +149,22 @@
         const report = msg => { if (account===owner) el("feedback").textContent = msg; };
         report("Foto wird geprüft …");
         try {
-            if (file.size > 25*1024*1024) throw Error("Bitte wähle ein JPEG unter 25 MB.");
-            const signature = new Uint8Array(await file.slice(0,2).arrayBuffer());
-            if (signature[0]!==255 || signature[1]!==216) throw Error("Bitte wähle ein JPEG-Original mit Standortdaten.");
-            const gps = await exifr.gps(file);
-            if (!Number.isFinite(gps?.latitude) || !Number.isFinite(gps?.longitude) || Math.abs(gps.latitude)>90 || Math.abs(gps.longitude)>180)
+            if (file.size > 25*1024*1024) throw Error("Bitte wähle ein Foto bis 25 MB.");
+            const format = await photoFormat(file);
+            if (!format) throw Error("Dieses Dateiformat wird nicht unterstützt. Wähle JPEG, PNG, WebP, AVIF oder HEIC/HEIF.");
+            let metadata;
+            try {
+                metadata = await readPhotoMetadata(file, format);
+            } catch {
+                throw Error("Die Fotodaten konnten nicht gelesen werden. Bitte wähle die unveränderte Originaldatei.");
+            }
+            const {latitude, longitude} = metadata ?? {};
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude)>90 || Math.abs(longitude)>180)
                 throw Error("Keine gültigen GPS-Daten gefunden. Nutze das Originalfoto mit aktivierter Standortaufzeichnung.");
-            const metadata = await exifr.parse(file, {reviveValues:false});
             const date = capturedOn(metadata?.DateTimeOriginal);
             if (!date) throw Error("Kein gültiges Aufnahmedatum gefunden. Bitte nutze das Originalfoto.");
             if (date < firstCaptureDay) throw Error("Das Foto ist zu alt. Gewertet werden Aufnahmen ab dem 01.12.2026.");
-            const match = checkpoints.map(cp => ({cp, meters:distance(gps.latitude,gps.longitude,cp)}))
+            const match = checkpoints.map(cp => ({cp, meters:distance(latitude,longitude,cp)}))
                 .filter(hit => hit.meters <= hit.cp.radius).sort((a,b) => a.meters-b.meters)[0];
             if (!match) throw Error("Das Foto liegt außerhalb aller Checkpoint-Radien.");
             const {cp} = match;
@@ -169,8 +174,9 @@
             if (account !== owner) return;
             const existing = saved.find(v => v.id === cp.id);
             if (existing?.capturedOn) throw Error(cp.name+" hast du bereits gesammelt.");
-            const photo = await thumbnail(file);
+            const photo = await thumbnail(file, format);
             if (account !== owner) return;
+            report("Foto wird gespeichert …");
             const visits = owner.client.from("explorer_visits");
             const fields = {photo, captured_on: date, photo_distance_m: photoDistance};
             const {data, error} = existing
@@ -181,7 +187,11 @@
             if (error?.code === "PGRST204" || error?.code === "42703") {
                 throw Error("Die Datenbank muss für die Fotowertung aktualisiert werden. Bitte informiere das Explorer-Team.");
             }
-            if (error) throw Error("Das Foto konnte nicht in deinem Konto gespeichert werden. Bitte versuche es erneut.");
+            if (error?.code === "42501") {
+                throw Error("Das Foto wurde erkannt, aber die Datenbank hat das Speichern abgelehnt. Melde dich erneut an und prüfe, ob der Checkpoint noch aktiv ist.");
+            }
+            if (error?.code === "23514") throw Error("Das Foto wurde erkannt, erfüllt aber eine Speicherregel. Bitte informiere das Explorer-Team.");
+            if (error) throw Error("Das Foto wurde erkannt, konnte aber nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.");
             if (!data?.length) throw Error("Der Checkpoint wurde inzwischen gesammelt.");
             if (account === owner) {
                 select(cp);
