@@ -30,5 +30,6 @@
         if (account) setTimeout(refresh, 0);
     });
     document.addEventListener("explorer-visit-saved", refresh);
+    document.addEventListener("explorer-checkpoint-removed", refresh);
     window.addEventListener("focus", refresh);
 })();

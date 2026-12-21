@@ -104,6 +104,49 @@ alter table public.explorer_visits
     add constraint explorer_visits_checkpoint_id_fkey foreign key (checkpoint_id)
         references public.explorer_checkpoints (id);
 
+-- A removed checkpoint's name remains visible to the owner of a diary entry.
+drop policy if exists "Read archived own Explorer checkpoints" on public.explorer_checkpoints;
+create policy "Read archived own Explorer checkpoints" on public.explorer_checkpoints
+    for select to authenticated using (not active and exists (
+        select 1 from public.explorer_visits v
+        where v.checkpoint_id = explorer_checkpoints.id and v.user_id = (select auth.uid())
+    ));
+
+create or replace function public.explorer_remove_checkpoint(p_checkpoint_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.explorer_is_admin() then
+        raise insufficient_privilege using message = 'Explorer administrator required';
+    end if;
+
+    update public.explorer_checkpoints
+    set active = false
+    where id = p_checkpoint_id and active;
+    return found;
+end;
+$$;
+revoke execute on function public.explorer_remove_checkpoint(text) from public, anon, authenticated;
+grant execute on function public.explorer_remove_checkpoint(text) to authenticated;
+
+-- A scalar lookup avoids a cycle when the checkpoint policy reads diary entries.
+create or replace function public.explorer_checkpoint_active(p_checkpoint_id text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.explorer_checkpoints c where c.id = p_checkpoint_id and c.active
+    );
+$$;
+revoke execute on function public.explorer_checkpoint_active(text) from public, anon, authenticated;
+grant execute on function public.explorer_checkpoint_active(text) to authenticated;
+
 alter table public.explorer_visits add column if not exists captured_on date;
 alter table public.explorer_visits drop constraint if exists explorer_visits_capture_date_check;
 alter table public.explorer_visits add constraint explorer_visits_capture_date_check
@@ -114,18 +157,16 @@ grant insert (captured_on), update (photo, captured_on) on public.explorer_visit
 drop policy if exists "Create own Explorer visits" on public.explorer_visits;
 create policy "Create own Explorer visits" on public.explorer_visits
     for insert to authenticated
-    with check ((select auth.uid()) = user_id and captured_on is not null and exists (
-        select 1 from public.explorer_checkpoints c where c.id = checkpoint_id and c.active
-    ));
+    with check ((select auth.uid()) = user_id and captured_on is not null
+        and public.explorer_checkpoint_active(checkpoint_id));
 
 -- A legacy visit may be replaced once with a dated photo.
 drop policy if exists "Replace undated Explorer photo" on public.explorer_visits;
 create policy "Replace undated Explorer photo" on public.explorer_visits
     for update to authenticated
     using ((select auth.uid()) = user_id and captured_on is null)
-    with check ((select auth.uid()) = user_id and captured_on is not null and exists (
-        select 1 from public.explorer_checkpoints c where c.id = checkpoint_id and c.active
-    ));
+    with check ((select auth.uid()) = user_id and captured_on is not null
+        and public.explorer_checkpoint_active(checkpoint_id));
 
 create or replace function public.explorer_ranking_2027()
 returns table (place bigint, nickname text, points bigint, checkpoints bigint, is_self boolean)

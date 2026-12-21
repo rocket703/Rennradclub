@@ -5,11 +5,29 @@
     const form = el("admin-form");
     const fields = el("admin-fields");
     const status = el("admin-status");
+    const removeForm = el("admin-remove-form");
+    const removeFields = el("admin-remove-fields");
+    const existing = el("admin-existing");
     let account = null;
+
+    async function refreshExisting(owner) {
+        removeFields.disabled = true;
+        try {
+            const {data, error} = await owner.client.from("explorer_checkpoints")
+                .select("id,name,category").eq("active", true).order("name");
+            if (account !== owner) return;
+            if (error) throw error;
+            const placeholder = new Option(data.length ? "Checkpoint auswählen" : "Keine aktiven Checkpoints", "");
+            existing.replaceChildren(placeholder, ...data.map(cp => new Option(cp.name+" · "+cp.category, cp.id)));
+            removeFields.disabled = !data.length;
+        } catch {
+            if (account === owner) status.textContent = "Die Liste zum Entfernen konnte nicht geladen werden.";
+        }
+    }
 
     document.addEventListener("explorer-account-change", event => {
         account = event.detail;
-        panel.hidden = link.hidden = fields.disabled = true;
+        panel.hidden = link.hidden = fields.disabled = removeFields.disabled = true;
         status.textContent = "";
         form.reset();
         const owner = account;
@@ -19,6 +37,7 @@
                 const {data, error} = await owner.client.rpc("explorer_is_admin");
                 if (account !== owner || error || data !== true) return;
                 panel.hidden = link.hidden = fields.disabled = false;
+                await refreshExisting(owner);
             } catch {
                 // Keep the form hidden if the role cannot be verified.
             }
@@ -31,7 +50,7 @@
         if (!owner || panel.hidden || fields.disabled) return;
         const values = new FormData(form);
         const text = key => values.get(key).trim();
-        const coordinates = /^(-?d+(?:.d+)?)s*[,;s]s*(-?d+(?:.d+)?)$/.exec(text("coordinates"));
+        const coordinates = /^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/.exec(text("coordinates"));
         if (!coordinates || Math.abs(Number(coordinates[1])) > 90 || Math.abs(Number(coordinates[2])) > 180) {
             status.textContent = "Bitte gib Breiten- und Längengrad ein, z. B. 52.11629, 11.63188.";
             el("admin-coordinates").focus();
@@ -60,6 +79,7 @@
             form.reset();
             status.textContent = data.name + " veröffentlicht · " + data.points + " Punkte.";
             document.dispatchEvent(new CustomEvent("explorer-checkpoint-added", {detail: data.id}));
+            await refreshExisting(owner);
         } catch (error) {
             if (account !== owner) return;
             status.textContent = error?.code === "42501"
@@ -67,6 +87,32 @@
                 : "Der Checkpoint konnte nicht gespeichert werden. Bitte versuche es erneut.";
         } finally {
             if (account === owner) fields.disabled = false;
+        }
+    };
+
+    removeForm.onsubmit = async event => {
+        event.preventDefault();
+        const owner = account;
+        const id = existing.value;
+        if (!owner || panel.hidden || fields.disabled || removeFields.disabled || !id) return;
+        const name = existing.selectedOptions[0].textContent;
+        if (!window.confirm(name + " aus dem Parcours entfernen? Der Checkpoint zählt dann nicht mehr zur Wertung. Fotos bleiben im Tagebuch.")) return;
+        fields.disabled = removeFields.disabled = true;
+        try {
+            const {data, error} = await owner.client.rpc("explorer_remove_checkpoint", {p_checkpoint_id: id});
+            if (account !== owner) return;
+            if (error) throw error;
+            status.textContent = data ? "Checkpoint aus dem Parcours entfernt." : "Der Checkpoint war schon entfernt.";
+            document.dispatchEvent(new CustomEvent("explorer-checkpoint-removed"));
+        } catch (error) {
+            if (account === owner) status.textContent = error?.code === "42501"
+                ? "Dieses Konto darf keine Checkpoints entfernen."
+                : "Der Checkpoint konnte nicht entfernt werden. Prüfe, ob die aktuelle SQL-Datei ausgeführt wurde.";
+        } finally {
+            if (account === owner) {
+                fields.disabled = false;
+                await refreshExisting(owner);
+            }
         }
     };
 })();

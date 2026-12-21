@@ -9,7 +9,7 @@
 #places,#diary{display:flex;flex-wrap:wrap;gap:8px}#places{margin-top:12px}.explorer button{background:#edf2f8;color:var(--ink);min-height:44px}.explorer button[aria-pressed=true],#settings{background:var(--ink);color:white}.explorer figure{margin:12px 0}.explorer figure img{width:100%;height:140px;object-fit:cover;border-radius:8px}.explorer figcaption{font-size:.82rem}.explorer input{max-width:100%;font:inherit}#feedback:not(:empty){font-weight:700}#diary figure{width:min(230px,100%)}#ranking{padding-left:25px}#ranking li{padding:7px}
 @media(max-width:740px){.explorer .grid{grid-template-columns:1fr}.explorer .cover{background-position:center}#gate{min-height:150px}}
 
-#account-fields {
+#account-fields, #account-recovery-fields {
     border: 0;
     display: grid;
     gap: 8px;
@@ -19,7 +19,7 @@
     padding: 0;
 }
 
-#account-fields input {
+#account-fields input, #account-recovery-fields input {
     border: 1px solid #879bb2;
     border-radius: 8px;
     min-height: 44px;
@@ -72,7 +72,7 @@
 }
 
 #admin-link { display: inline-block; margin-inline-start: .65rem; }
-#admin-fields {
+#admin-fields, #admin-remove-fields {
     display: grid;
     gap: .55rem;
     max-width: 36rem;
@@ -80,7 +80,7 @@
     padding: 0;
     border: 0;
 }
-#admin-fields :is(input, textarea) {
+#admin-fields :is(input, textarea), #admin-existing {
     width: 100%;
     min-height: 44px;
     padding: .6rem .75rem;
@@ -94,3 +94,6 @@
     background: var(--ink);
     color: #fff;
 }
+#admin-remove-fields { margin-top: 20px; }
+#admin-remove-fields legend { font-weight: 700; margin-bottom: 8px; }
+#admin-remove-fields button { justify-self: start; color: #861932; }

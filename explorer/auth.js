@@ -6,6 +6,9 @@
     const fields = el("account-fields");
     const email = el("account-email");
     const password = el("account-password");
+    const recoveryForm = el("account-recovery");
+    const recoveryFields = el("account-recovery-fields");
+    const newPassword = el("account-new-password");
     const names = [el("account-first-name"), el("account-last-name")];
     const status = el("account-status");
     const logout = el("account-logout");
@@ -14,6 +17,7 @@
     let auth;
     let activeUserId;
     let client;
+    let recoveringUserId;
 
     function setMode(signup) {
         registering = signup;
@@ -28,11 +32,14 @@
         el("account-password-hint").hidden = !signup;
         el("account-submit").textContent = signup ? "Registrieren" : "Anmelden";
         el("account-mode").textContent = signup ? "Zur Anmeldung" : "Konto erstellen";
+        el("account-forgot").hidden = signup;
     }
 
     function showSession(session) {
-        const signedIn = Boolean(session?.user);
-        form.hidden = signedIn;
+        const recovering = Boolean(recoveringUserId && session?.user?.id === recoveringUserId);
+        const signedIn = Boolean(session?.user) && !recovering;
+        recoveryForm.hidden = !recovering;
+        form.hidden = signedIn || recovering;
         el("account-session").hidden = !signedIn;
         const profile = session?.user?.user_metadata;
         const fullName = [profile?.first_name, profile?.last_name]
@@ -41,7 +48,7 @@
         el("challenge-content").hidden = !signedIn;
         el("challenge-link").href = signedIn ? "#entdecken" : "#konto";
         el("challenge-link").textContent = signedIn ? "Checkpoints entdecken ↓" : "Zum Explorer-Konto ↓";
-        const userId = session?.user.id;
+        const userId = signedIn ? session.user.id : undefined;
         if (userId !== activeUserId) {
             activeUserId = userId;
             document.dispatchEvent(new CustomEvent("explorer-account-change", {
@@ -66,6 +73,46 @@
         setMode(!registering);
         status.textContent = "";
         email.focus();
+    };
+
+    el("account-forgot").onclick = async () => {
+        if (!auth || fields.disabled || !email.reportValidity()) return;
+        fields.disabled = true;
+        status.textContent = "Link wird angefordert …";
+        try {
+            const {error} = await auth.resetPasswordForEmail(email.value.trim(), {
+                redirectTo: new URL("./", location.href).href
+            });
+            if (error && !["user_not_found", "email_not_confirmed"].includes(error.code)) throw error;
+            status.textContent = "Falls es ein Konto zu dieser Adresse gibt, erhältst du einen Link. Öffne ihn im selben Browser.";
+        } catch (error) {
+            status.textContent = errorMessage(error);
+        } finally {
+            fields.disabled = false;
+        }
+    };
+
+    recoveryForm.onsubmit = async event => {
+        event.preventDefault();
+        if (!auth || !recoveringUserId || recoveryFields.disabled) return;
+        recoveryFields.disabled = true;
+        try {
+            const {data: {session}, error: sessionError} = await auth.getSession();
+            if (sessionError || session?.user.id !== recoveringUserId) {
+                status.textContent = "Der Link ist nicht mehr gültig. Fordere einen neuen Link an.";
+                return;
+            }
+            const {data, error} = await auth.updateUser({password: newPassword.value});
+            if (error) throw error;
+            recoveringUserId = undefined;
+            recoveryForm.reset();
+            showSession({...session, user: data.user});
+            status.textContent = "Dein neues Passwort wurde gespeichert.";
+        } catch (error) {
+            status.textContent = errorMessage(error);
+        } finally {
+            recoveryFields.disabled = false;
+        }
     };
 
     form.onsubmit = async event => {
@@ -104,19 +151,25 @@
         }
     };
 
-    logout.onclick = async () => {
+    async function signOut() {
         logout.disabled = true;
+        recoveryFields.disabled = true;
         try {
             const {error} = await auth.signOut({scope: "local"});
             if (error) throw error;
+            recoveringUserId = undefined;
+            recoveryForm.reset();
             showSession(null);
             status.textContent = "Du bist abgemeldet.";
         } catch {
             status.textContent = "Die Abmeldung ist fehlgeschlagen. Bitte versuche es erneut.";
         } finally {
             logout.disabled = false;
+            recoveryFields.disabled = false;
         }
-    };
+    }
+    logout.onclick = signOut;
+    el("account-recovery-cancel").onclick = signOut;
 
     async function init() {
         if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) ||
@@ -141,14 +194,24 @@
                 auth: {flowType: "pkce", storageKey: "rcm-explorer-auth"}
             });
             auth = client.auth;
+            auth.onAuthStateChange((event, session) => {
+                if (event === "PASSWORD_RECOVERY" && session?.user) {
+                    recoveringUserId = session.user.id;
+                    showSession(session);
+                    status.textContent = "Wähle jetzt ein neues Passwort mit mindestens 8 Zeichen.";
+                    newPassword.focus();
+                    return;
+                }
+                if (event === "SIGNED_OUT") recoveringUserId = undefined;
+                showSession(session);
+            });
             const {data, error} = await auth.getSession();
             if (error && !isConfirmation) throw error;
             showSession(data?.session);
-            auth.onAuthStateChange((_event, session) => showSession(session));
             fields.disabled = false;
-            status.textContent = !isConfirmation ? "" : data?.session
+            if (!recoveringUserId) status.textContent = !isConfirmation ? "" : data?.session
                 ? "Du bist angemeldet."
-                : "Der Bestätigungslink konnte nicht eingelöst werden. Öffne ihn im Browser der Registrierung oder versuche, dich anzumelden.";
+                : "Der Link konnte nicht eingelöst werden. Öffne ihn im selben Browser oder fordere einen neuen Link an.";
             if (isConfirmation) {
                 callback.searchParams.delete("code");
                 callback.searchParams.delete("error");

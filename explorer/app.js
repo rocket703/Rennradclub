@@ -48,9 +48,9 @@
             const figure = node("figure","");
             const image = new Image();
             image.src = v.photo;
-            const name = checkpoints.find(c=>c.id===v.id)?.name || retiredNames[v.id] || v.id;
+            const name = v.name || checkpoints.find(c=>c.id===v.id)?.name || retiredNames[v.id] || "Entfernter Checkpoint";
             image.alt = "Dein Foto: "+name;
-            const label = retiredNames[v.id] ? name+" (Vorschau)" : name;
+            const label = retiredNames[v.id] ? name+" (Vorschau)" : v.isArchived ? name+" (nicht mehr im Parcours)" : name;
             const note = v.capturedOn ? new Date(v.capturedOn + "T12:00:00").toLocaleDateString("de-DE") : "Ohne bestätigtes Aufnahmedatum · nicht gewertet";
             figure.append(image,node("figcaption",label+" · "+note));
             return figure;
@@ -63,15 +63,22 @@
         try {
             const [catalog, diary] = await Promise.all([
                 account.client.from("explorer_checkpoints")
-                    .select("id,name,category,lat,lon,radius,description,points").order("sort_order"),
+                    .select("id,name,category,lat,lon,radius,description,points").eq("active", true).order("sort_order"),
                 account.client.from("explorer_visits")
-                    .select("checkpoint_id,photo,collected_at,captured_on").eq("user_id", account.userId)
+                    .select("checkpoint_id,photo,collected_at,captured_on,explorer_checkpoints(name,active)").eq("user_id", account.userId)
             ]);
             if (version !== loadVersion) return;
             if (catalog.error || diary.error) throw catalog.error || diary.error;
             checkpoints = catalog.data;
             selected = checkpoints.find(cp => cp.id === (preferredId ?? selected?.id)) ?? checkpoints[0];
-            saved = diary.data.map(row => ({id:row.checkpoint_id, photo:row.photo, time:Date.parse(row.collected_at), capturedOn:row.captured_on}));
+            saved = diary.data.map(row => ({
+                id: row.checkpoint_id,
+                photo: row.photo,
+                time: Date.parse(row.collected_at),
+                capturedOn: row.captured_on,
+                name: row.explorer_checkpoints?.name,
+                isArchived: row.explorer_checkpoints?.active === false
+            }));
             storageOK = true;
             el("diary-status").textContent = "";
             el("diary-retry").hidden = true;
@@ -152,6 +159,13 @@
                 map = leaflet.map("map",{scrollWheelZoom:false});
                 leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
             }
+            const activeIds = new Set(checkpoints.map(cp => cp.id));
+            for (const [id, marker] of markers) {
+                if (!activeIds.has(id)) {
+                    marker.remove();
+                    markers.delete(id);
+                }
+            }
             checkpoints.filter(cp => !markers.has(cp.id)).forEach(cp=>{
                 const title = node("span",cp.name);
                 const marker = leaflet.circleMarker([cp.lat,cp.lon],{color:"#fff",weight:3,fillOpacity:1}).addTo(map).bindTooltip(title);
@@ -180,6 +194,7 @@
     });
     document.addEventListener("rcm-consent-change",syncMap);
     document.addEventListener("explorer-checkpoint-added", event => refresh(event.detail));
+    document.addEventListener("explorer-checkpoint-removed", () => refresh());
     window.addEventListener("focus", () => refresh());
     render();
 })();

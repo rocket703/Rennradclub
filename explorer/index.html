@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RCM Explorer Challenge · Radsportclub Magdeburg e.V.</title>
 <meta name="description" content="Entdecke 30 Checkpoints rund um Magdeburg mit dem Fahrrad. So funktioniert die RCM Explorer Challenge 2027 – mit Anmeldung direkt auf dieser Seite.">
-<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=checkpoint-admin">
+<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=account-recovery">
 </head>
 <body><div id="site-header"></div>
 <main class="explorer">
@@ -38,6 +38,17 @@
             <div class="account-actions">
                 <button id="account-submit" type="submit">Anmelden</button>
                 <button id="account-mode" type="button">Konto erstellen</button>
+                <button id="account-forgot" type="button">Passwort vergessen?</button>
+            </div>
+        </fieldset>
+    </form>
+    <form id="account-recovery" method="post" hidden>
+        <fieldset id="account-recovery-fields">
+            <label for="account-new-password">Neues Passwort</label>
+            <input id="account-new-password" type="password" autocomplete="new-password" minlength="8" required>
+            <div class="account-actions">
+                <button type="submit">Neues Passwort speichern</button>
+                <button id="account-recovery-cancel" type="button">Abbrechen</button>
             </div>
         </fieldset>
     </form>
@@ -68,6 +79,14 @@
             <button type="submit">Checkpoint veröffentlichen</button>
         </fieldset>
     </form>
+    <form id="admin-remove-form">
+        <fieldset id="admin-remove-fields" disabled>
+            <legend>Vorhandenen Checkpoint entfernen</legend>
+            <label for="admin-existing">Checkpoint</label>
+            <select id="admin-existing" required></select>
+            <button type="submit">Aus dem Parcours entfernen</button>
+        </fieldset>
+    </form>
     <p id="admin-status" role="status"></p>
 </section>
 <section class="panel upload-panel" aria-labelledby="upload-title">
@@ -96,6 +115,6 @@
 </section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-1"></script><script src="vendor/lite.umd.js"></script><script src="challenge.js?v=checkpoint-admin"></script><script src="app.js?v=checkpoint-admin"></script><script src="ranking.js?v=auto-upload"></script><script src="admin.js"></script>
-<script src="auth-config.js"></script><script src="auth.js?v=cloud-1"></script>
+<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-1"></script><script src="vendor/lite.umd.js"></script><script src="challenge.js?v=checkpoint-admin"></script><script src="app.js?v=checkpoint-removal"></script><script src="ranking.js?v=checkpoint-removal"></script><script src="admin.js?v=checkpoint-removal"></script>
+<script src="auth-config.js"></script><script src="auth.js?v=account-recovery"></script>
 </body></html>
