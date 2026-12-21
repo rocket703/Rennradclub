@@ -14,55 +14,7 @@ main > header p { margin-top: 8px; }
 .direction-key:not([hidden]) { display: flex; align-items: center; gap: 7px; color: var(--brand); }
 </style></head><body>
 
-    <header class="main-header">
-        <div class="header-container">
-            <div class="logo">
-                <a href="../index.html#top" aria-label="Zur Startseite">
-                    <img src="../img/logo.svg" alt="Radsportclub Magdeburg e.V." class="header-logo">
-                    <span class="logo-text">
-                        Radsportclub<br>
-                        <span class="logo-kicker">Magdeburg e.V.</span>
-                    </span>
-                </a>
-            </div>
-
-            <button class="menu-trigger" id="menu-trigger" type="button" aria-label="Menü öffnen" aria-controls="main-nav" aria-expanded="false">
-                <span></span>
-                <span></span>
-            </button>
-
-            <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
-                <ul>
-                    <li><a href="../index.html#aktuelles">Aktuelles</a></li>
-                    <li><a href="../index.html#events">Termine</a></li>
-                    <li class="has-submenu">
-                        <a href="../index.html#events" class="nav-parent" aria-haspopup="true">
-                            <span>Veranstaltungen</span>
-                            <span class="nav-chevron" aria-hidden="true"></span>
-                        </a>
-                        <ul class="submenu">
-                            <li><a href="../training/">Funktionelles Training</a></li>
-                            <li><a href="../alleycat/">Alley Cat 2027</a></li>
-                            <li><a href="../umfrage/">Bikepacking-Umfrage 2027</a></li>
-                        </ul>
-                    </li>
-                    <li><a href="../Sponsoren/index.html">Partner</a></li>
-                    <li class="has-submenu">
-                        <a href="../index.html#about" class="nav-parent" aria-haspopup="true">
-                            <span>Über uns</span>
-                            <span class="nav-chevron" aria-hidden="true"></span>
-                        </a>
-                        <ul class="submenu">
-                            <li><a href="../index.html#about">Unsere Philosophie</a></li>
-                            <li><a href="../ueber-uns/geschichte.html">Vereinsgeschichte</a></li>
-                            <li><a href="../ueber-uns/dokumente.html">Dokumente</a></li>
-                        </ul>
-                    </li>
-                    <li><a href="../index.html#contact">Kontakt</a></li>
-                </ul>
-            </nav>
-        </div>
-    </header>
+    <div id="site-header"></div>
 
 <main><header><div><h1>RideWeather</h1><p class="muted">Wettervorhersage entlang deiner GPX-Strecke.</p></div></header>
 <section class="panel"><div class="controls"><div><label for="file">GPX-Strecke</label><input id="file" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></div><div><label for="start">Start (lokale Gerätezeit)</label><input id="start" type="datetime-local"></div><div><label for="speed">Ø Tempo (km/h)</label><input id="speed" type="number" min="3" max="100" step="0.5" value="30"></div><div><label for="step">Wetterpunkte</label><select id="step"><option value="1">ca. alle 1 km</option><option value="2" selected>ca. alle 2 km</option><option value="5">ca. alle 5 km</option></select></div></div><div class="actions"><button class="primary" id="go">Wetter berechnen</button><button id="reverse">Richtung umkehren</button><button id="csv" disabled>CSV exportieren</button></div><div id="status" class="status" role="status" aria-live="polite">Lade eine GPX-Datei, um deine Strecke anzuzeigen.</div></section>

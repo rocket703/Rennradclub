@@ -146,32 +146,6 @@
 
 
     /* ---------------------------------------------------------
-       SCROLL-FELGE
-       --------------------------------------------------------- */
-
-    const rim = document.getElementById("rim-image");
-    let scrollFrame = null;
-
-    if (rim) {
-        const updateRim = () => {
-            rim.style.transform = `rotate(${window.scrollY / 2}deg)`;
-            scrollFrame = null;
-        };
-
-        window.addEventListener(
-            "scroll",
-            () => {
-                if (scrollFrame !== null) return;
-                scrollFrame = window.requestAnimationFrame(updateRim);
-            },
-            { passive: true }
-        );
-
-        updateRim();
-    }
-
-
-    /* ---------------------------------------------------------
        KALENDER
        --------------------------------------------------------- */
 
