@@ -38,7 +38,6 @@
                             <li><a href="explorer/index.html">Explorer Challenge</a></li>
                             <li><a href="training/index.html">Funktionelles Training</a></li>
                             <li><a href="alleycat/index.html">Alley Cat 2027</a></li>
-                            <li><a href="umfrage/index.html">Bikepacking-Umfrage 2027</a></li>
                         </ul>
                     </li>
                     <li><a href="rideweather/index.html">RideWeather</a></li>

@@ -49,3 +49,6 @@
 
 .checkpoint-task h4 { margin: 0; }
 .checkpoint-task p { margin: 4px 0 0; }
+
+.challenge-steps { padding-left: 1.5rem; }
+.challenge-steps li { padding-left: .25rem; margin-block: .6rem; line-height: 1.5; }
