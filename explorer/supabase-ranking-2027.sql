@@ -151,6 +151,7 @@ grant execute on function public.explorer_checkpoint_active(text) to authenticat
 
 alter table public.explorer_visits add column if not exists captured_on date;
 alter table public.explorer_visits add column if not exists photo_distance_m numeric(8,2);
+alter table public.explorer_visits alter column photo drop not null;
 alter table public.explorer_visits drop constraint if exists explorer_visits_capture_date_check;
 alter table public.explorer_visits add constraint explorer_visits_capture_date_check
     check (captured_on >= date '2026-12-01');
@@ -176,7 +177,7 @@ grant execute on function public.explorer_distance_allowed(text, numeric) to aut
 drop policy if exists "Create own Explorer visits" on public.explorer_visits;
 create policy "Create own Explorer visits" on public.explorer_visits
     for insert to authenticated
-    with check ((select auth.uid()) = user_id and captured_on is not null
+    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
         and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
 
 -- A legacy visit may be replaced once with a dated photo.
@@ -184,8 +185,22 @@ drop policy if exists "Replace undated Explorer photo" on public.explorer_visits
 create policy "Replace undated Explorer photo" on public.explorer_visits
     for update to authenticated
     using ((select auth.uid()) = user_id and captured_on is null)
-    with check ((select auth.uid()) = user_id and captured_on is not null
+    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
         and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
+
+-- Remove only the image, never the collected checkpoint or its score.
+create or replace function public.explorer_delete_photo(p_checkpoint_id text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+    update public.explorer_visits
+    set photo = null
+    where user_id = (select auth.uid()) and checkpoint_id = p_checkpoint_id and photo is not null;
+$$;
+revoke execute on function public.explorer_delete_photo(text) from public, anon, authenticated;
+grant execute on function public.explorer_delete_photo(text) to authenticated;
 
 -- A fixed 25% detour factor keeps the estimate consistent without a routing service.
 create or replace function public.explorer_estimated_km(

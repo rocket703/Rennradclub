@@ -5,6 +5,7 @@
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
     let checkpoints = [], selected, saved = [], busy = false, storageOK = false, catalogOnline = false, map, leaflet;
     let account = null;
+    let deletingPhoto = false;
     let loadVersion = 0;
     const mapPermissionMessage = el("mapText").textContent;
     const markers = new Map();
@@ -46,8 +47,8 @@
         el("facts").textContent = !cp ? "" : possible === null ? "Referenzstrecke fehlt · noch nicht wertbar"
             : (actual === undefined ? "Bis zu "+formatPoints.format(possible) : formatPoints.format(actual))
               +" Punkte · "+cp.radius+" m Radius · "+(collected.has(cp.id)?"Gesammelt":entry?"Neues Foto nötig":"Noch offen");
-        el("checkpoint-photo").hidden = !entry;
-        if (entry) {
+        el("checkpoint-photo").hidden = !entry?.photo;
+        if (entry?.photo) {
             el("photo").src = entry.photo;
             el("photo").alt = "Dein Foto: "+cp.name;
         } else {
@@ -55,7 +56,8 @@
             el("photo").alt = "";
         }
         el("upload-button").disabled = busy || !storageOK || !catalogOnline || !checkpoints.length;
-        el("diary").replaceChildren(...saved.slice().sort((a,b)=>b.time-a.time).map(v=>{
+        const photos = saved.filter(v => v.photo).sort((a,b)=>b.time-a.time);
+        el("diary").replaceChildren(...photos.map(v=>{
             const figure = node("figure","");
             const image = new Image();
             image.src = v.photo;
@@ -63,10 +65,44 @@
             image.alt = "Dein Foto: "+name;
             const label = retiredNames[v.id] ? name+" (Vorschau)" : v.isArchived ? name+" (nicht mehr im Parcours)" : name;
             const note = v.capturedOn ? new Date(v.capturedOn + "T12:00:00").toLocaleDateString("de-DE") : "Ohne bestätigtes Aufnahmedatum · nicht gewertet";
-            figure.append(image,node("figcaption",label+" · "+note));
+            const remove = node("button", "Foto löschen");
+            remove.type = "button";
+            remove.disabled = deletingPhoto;
+            remove.setAttribute("aria-label", "Foto zu "+name+" löschen");
+            remove.onclick = () => deletePhoto(v.id, name);
+            figure.append(image,node("figcaption",label+" · "+note),remove);
             return figure;
         }));
-        if (storageOK && !saved.length) el("diary").textContent = "Noch keine Fotos gesammelt.";
+        if (storageOK && !photos.length) el("diary").textContent = "Noch keine Fotos im Tagebuch.";
+    }
+
+    async function deletePhoto(id, name) {
+        const owner = account;
+        if (!owner || deletingPhoto || !window.confirm("Foto zu "+name+" löschen? Checkpoint und Punkte bleiben erhalten.")) return;
+        const status = el("diary-action");
+        deletingPhoto = true;
+        status.textContent = "Foto wird gelöscht …";
+        render();
+        try {
+            const {error} = await owner.client.rpc("explorer_delete_photo", {p_checkpoint_id: id});
+            if (account !== owner) return;
+            if (error) throw error;
+            const entry = saved.find(visit => visit.id === id);
+            if (entry) entry.photo = null;
+            status.textContent = "Foto gelöscht. Der Checkpoint und seine Punkte bleiben erhalten.";
+            await refresh();
+        } catch (error) {
+            if (account !== owner) return;
+            status.textContent = error?.code === "PGRST202"
+                ? "Das Löschen ist in der Datenbank noch nicht freigeschaltet."
+                : "Das Foto konnte nicht gelöscht werden. Bitte versuche es erneut.";
+        } finally {
+            if (account === owner) {
+                deletingPhoto = false;
+                render();
+                status.focus();
+            }
+        }
     }
     async function refresh(preferredId) {
         if (!account) return;
@@ -277,6 +313,8 @@
     el("catalog-retry").onclick = () => refresh();
     document.addEventListener("explorer-account-change", event => {
         account = event.detail;
+        deletingPhoto = false;
+        el("diary-action").textContent = "";
         loadVersion++;
         saved = [];
         storageOK = false;
