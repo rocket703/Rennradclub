@@ -44,19 +44,9 @@ create table if not exists public.explorer_checkpoints (
     ) stored
 );
 alter table public.explorer_checkpoints enable row level security;
-alter table public.explorer_checkpoints
-    add column if not exists route_km numeric(8,3),
-    add column if not exists ascent_m integer;
-alter table public.explorer_checkpoints
-    drop constraint if exists explorer_checkpoints_reference_check;
-alter table public.explorer_checkpoints
-    add constraint explorer_checkpoints_reference_check check (
-        (route_km is null and ascent_m is null) or
-        (route_km is not null and ascent_m is not null and route_km between 0 and 1000 and ascent_m between 0 and 20000)
-    );
 revoke all on public.explorer_checkpoints from public, anon, authenticated;
 grant select on public.explorer_checkpoints to authenticated;
-grant insert (name, category, lat, lon, radius, description, route_km, ascent_m) on public.explorer_checkpoints to authenticated;
+grant insert (name, category, lat, lon, radius, description) on public.explorer_checkpoints to authenticated;
 
 drop policy if exists "Read active Explorer checkpoints" on public.explorer_checkpoints;
 create policy "Read active Explorer checkpoints" on public.explorer_checkpoints
@@ -97,44 +87,6 @@ insert into public.explorer_checkpoints (id, name, category, lat, lon, radius, d
     ('ploetzkau', 'Schloss Plötzkau', 'Plötzkau · Schloss', 51.74414, 11.68856, 125, 'Such dir auf dem öffentlichen Zugang einen Blick auf den Schlossbau oder den Turm.'),
     ('koethen', 'Schloss Köthen', 'Köthen · Schloss', 51.75361, 11.97667, 130, 'Fotografiere von außen den Schlosszugang oder einen markanten Teil der Fassade.')
 on conflict (id) do nothing;
-
--- Reference routes (BRouter, trekking profile, filtered ascent).
--- Updates only missing values so an admin correction survives re-running this script.
-update public.explorer_checkpoints c
-set route_km = r.distance_km, ascent_m = r.ascent_m
-from (values
-    ('sternbruecke', 0.000, 0),
-    ('altenhausen', 36.977, 233),
-    ('barby', 26.158, 15),
-    ('bernburg', 42.967, 136),
-    ('bismarckturm-burg', 30.576, 26),
-    ('domplatz', 1.317, 6),
-    ('egeln', 27.324, 73),
-    ('gardelegen', 62.535, 67),
-    ('gradierwerk', 16.184, 14),
-    ('hoetensleben', 51.891, 295),
-    ('hubbruecke', 0.520, 2),
-    ('hundisburg', 28.753, 132),
-    ('jerichow', 61.405, 30),
-    ('kalimandscharo', 25.967, 43),
-    ('koethen', 54.828, 92),
-    ('leitzkau', 25.937, 66),
-    ('oschersleben', 36.356, 153),
-    ('ploetzkau', 52.216, 159),
-    ('poemmelte', 20.529, 11),
-    ('pretzien', 18.251, 15),
-    ('rothensee', 14.500, 8),
-    ('salzblume', 14.205, 11),
-    ('trogbruecke', 17.570, 9),
-    ('ummendorf', 38.623, 195),
-    ('veltheimsburg', 29.811, 176),
-    ('wanzleben', 16.850, 100),
-    ('wartberg', 13.644, 109),
-    ('windmuehle', 16.685, 19),
-    ('wolmirstedt', 15.694, 20),
-    ('zerbst', 46.847, 35)
-) as r(id, distance_km, ascent_m)
-where c.id = r.id and c.route_km is null;
 
 -- Preserve old demo visits without making these locations available for new submissions.
 insert into public.explorer_checkpoints (id, name, category, lat, lon, radius, description, active) values
@@ -180,30 +132,7 @@ $$;
 revoke execute on function public.explorer_remove_checkpoint(text) from public, anon, authenticated;
 grant execute on function public.explorer_remove_checkpoint(text) to authenticated;
 
-create or replace function public.explorer_set_checkpoint_route(
-    p_checkpoint_id text, p_route_km numeric, p_ascent_m integer
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-    if not public.explorer_is_admin() then
-        raise insufficient_privilege using message = 'Explorer administrator required';
-    end if;
-    if p_route_km is null or p_ascent_m is null then
-        raise check_violation using message = 'Reference distance and ascent are required';
-    end if;
-
-    update public.explorer_checkpoints
-    set route_km = p_route_km, ascent_m = p_ascent_m
-    where id = p_checkpoint_id and active;
-    return found;
-end;
-$$;
-revoke execute on function public.explorer_set_checkpoint_route(text, numeric, integer) from public, anon, authenticated;
-grant execute on function public.explorer_set_checkpoint_route(text, numeric, integer) to authenticated;
+drop function if exists public.explorer_set_checkpoint_route(text, numeric, integer);
 
 -- A scalar lookup avoids a cycle when the checkpoint policy reads diary entries.
 create or replace function public.explorer_checkpoint_active(p_checkpoint_id text)
@@ -237,7 +166,7 @@ set search_path = ''
 as $$
     select exists (
         select 1 from public.explorer_checkpoints c
-        where c.id = p_checkpoint_id and c.active and c.route_km is not null
+        where c.id = p_checkpoint_id and c.active
           and p_photo_distance_m between 0 and c.radius
     );
 $$;
@@ -258,8 +187,25 @@ create policy "Replace undated Explorer photo" on public.explorer_visits
     with check ((select auth.uid()) = user_id and captured_on is not null
         and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
 
+-- A fixed 25% detour factor keeps the estimate consistent without a routing service.
+create or replace function public.explorer_estimated_km(
+    p_lat double precision, p_lon double precision
+)
+returns numeric
+language sql
+immutable
+strict
+set search_path = ''
+as $$
+    select round((12742 * 1.25 * asin(sqrt(least(1.0,
+        power(sin(radians(p_lat - 52.11629) / 2), 2)
+        + cos(radians(52.11629::double precision)) * cos(radians(p_lat))
+        * power(sin(radians(p_lon - 11.63188) / 2), 2)
+    ))))::numeric, 3);
+$$;
+
 create or replace function public.explorer_score(
-    p_route_km numeric, p_ascent_m integer, p_photo_distance_m numeric, p_radius integer
+    p_estimated_km numeric, p_photo_distance_m numeric, p_radius integer
 )
 returns numeric
 language sql
@@ -267,15 +213,16 @@ immutable
 set search_path = ''
 as $$
     select case
-        when p_route_km is null or p_ascent_m is null or p_radius <= 0 then null
-        when p_photo_distance_m is null then round(50 + 2 * p_route_km + 0.2 * p_ascent_m, 2)
+        when p_estimated_km is null or p_radius <= 0 then null
+        when p_photo_distance_m is null then round(50 + 2 * p_estimated_km, 2)
         when p_photo_distance_m between 0 and p_radius then
-            round(50 + 2 * p_route_km + 0.2 * p_ascent_m
+            round(50 + 2 * p_estimated_km
                 + 30 * power(1 - p_photo_distance_m / p_radius, 2), 2)
     end;
 $$;
 
 drop function if exists public.explorer_ranking_2027();
+drop function if exists public.explorer_score(numeric, integer, numeric, integer);
 create function public.explorer_ranking_2027()
 returns table (place bigint, nickname text, points numeric, checkpoints bigint, is_self boolean)
 language sql
@@ -293,7 +240,7 @@ as $$
         from auth.users u
         left join public.explorer_visits v on v.user_id = u.id and v.captured_on >= date '2026-12-01'
         left join public.explorer_checkpoints c on c.id = v.checkpoint_id and c.active
-        cross join lateral (select public.explorer_score(c.route_km, c.ascent_m, v.photo_distance_m, c.radius) as points) s
+        cross join lateral (select public.explorer_score(public.explorer_estimated_km(c.lat, c.lon), v.photo_distance_m, c.radius) as points) s
         where (select auth.uid()) is not null and u.email_confirmed_at is not null
         group by u.id, u.raw_user_meta_data
     )

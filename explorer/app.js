@@ -3,9 +3,10 @@
     const firstCaptureDay = "2026-12-01";
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
-    let checkpoints = [], selected, saved = [], busy = false, storageOK = false, map, leaflet;
+    let checkpoints = [], selected, saved = [], busy = false, storageOK = false, catalogOnline = false, map, leaflet;
     let account = null;
     let loadVersion = 0;
+    const mapPermissionMessage = el("mapText").textContent;
     const markers = new Map();
     function select(cp) {
         selected = cp;
@@ -30,11 +31,12 @@
         el("badges").textContent = collected.size && collected.size === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : collected.size ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
         const places = el("places");
         places.disabled = !checkpoints.length;
-        places.replaceChildren(...checkpoints.map(c => {
+        const options = checkpoints.map(c => {
             const earned = collected.has(c.id);
             markers.get(c.id)?.setStyle({fillColor:earned?"#148354":"#164782",radius:c.id===cp?.id?11:8});
             return new Option((earned?"✓ ":"")+c.name, c.id, false, c.id === cp?.id);
-        }));
+        });
+        places.replaceChildren(...(options.length ? options : [new Option("Keine Checkpoints verfügbar", "")]));
         el("detail").hidden = !cp;
         el("category").textContent = cp?.category ?? "";
         el("name").textContent = cp?.name ?? "";
@@ -52,7 +54,7 @@
             el("photo").removeAttribute("src");
             el("photo").alt = "";
         }
-        el("upload-button").disabled = busy || !storageOK || !checkpoints.length;
+        el("upload-button").disabled = busy || !storageOK || !catalogOnline || !checkpoints.length;
         el("diary").replaceChildren(...saved.slice().sort((a,b)=>b.time-a.time).map(v=>{
             const figure = node("figure","");
             const image = new Image();
@@ -68,38 +70,72 @@
     }
     async function refresh(preferredId) {
         if (!account) return;
+        const owner = account;
         const version = ++loadVersion;
+        await Promise.all([loadCatalog(owner, version, preferredId), loadDiary(owner, version)]);
+    }
+
+    async function loadCatalog(owner, version, preferredId) {
+        let next;
         try {
-            const [catalog, diary] = await Promise.all([
-                account.client.from("explorer_checkpoints")
-                    .select("id,name,category,lat,lon,radius,description,route_km,ascent_m").eq("active", true).order("sort_order"),
-                account.client.from("explorer_visits")
-                    .select("checkpoint_id,photo,collected_at,captured_on,photo_distance_m,explorer_checkpoints(name,active)").eq("user_id", account.userId)
-            ]);
+            const {data, error} = await owner.client.from("explorer_checkpoints")
+                .select("id,name,category,lat,lon,radius,description").eq("active", true).order("sort_order");
             if (version !== loadVersion) return;
-            if (catalog.error || diary.error) throw catalog.error || diary.error;
-            checkpoints = catalog.data;
-            selected = checkpoints.find(cp => cp.id === (preferredId ?? selected?.id)) ?? checkpoints[0];
-            saved = diary.data.map(row => ({
+            if (error) throw error;
+            next = data;
+            catalogOnline = true;
+            el("catalog-status").hidden = true;
+            el("catalog-retry").hidden = true;
+        } catch {
+            if (version !== loadVersion) return;
+            catalogOnline = false;
+            next = checkpoints;
+            if (!next.length) {
+                try {
+                    const response = await fetch("checkpoint-preview.json?v=1");
+                    if (response.ok) next = await response.json();
+                } catch { /* The retry remains available even if the snapshot cannot load. */ }
+            }
+            if (version !== loadVersion) return;
+            el("catalog-status").textContent = next.length
+                ? "Das ist der letzte verfügbare Stand. Foto-Uploads sind erst wieder möglich, wenn die Checkpoints neu geladen wurden."
+                : "Die Checkpoints konnten nicht geladen werden.";
+            el("catalog-status").hidden = false;
+            el("catalog-retry").hidden = false;
+        }
+        checkpoints = next;
+        selected = checkpoints.find(cp => cp.id === (preferredId ?? selected?.id)) ?? checkpoints[0];
+        render();
+        await syncMap();
+        if (version === loadVersion && preferredId && selected?.id === preferredId) select(selected);
+    }
+
+    async function loadDiary(owner, version) {
+        try {
+            let result = await owner.client.from("explorer_visits")
+                .select("*,explorer_checkpoints(name,active)").eq("user_id", owner.userId);
+            if (version !== loadVersion) return;
+            if (result.error?.code === "PGRST200") {
+                result = await owner.client.from("explorer_visits").select("*").eq("user_id", owner.userId);
+            }
+            if (version !== loadVersion) return;
+            if (result.error) throw result.error;
+            saved = result.data.map(row => ({
                 id: row.checkpoint_id,
                 photo: row.photo,
                 time: Date.parse(row.collected_at),
                 capturedOn: row.captured_on,
-                photoDistance: row.photo_distance_m,
+                photoDistance: row.photo_distance_m ?? null,
                 name: row.explorer_checkpoints?.name,
                 isArchived: row.explorer_checkpoints?.active === false
             }));
             storageOK = true;
             el("diary-status").textContent = "";
             el("diary-retry").hidden = true;
-            render();
-            await syncMap();
-            if (version !== loadVersion) return;
-            if (preferredId && selected?.id === preferredId) select(selected);
         } catch {
             if (version !== loadVersion) return;
             storageOK = false;
-            el("diary-status").textContent = "Checkpoints oder Tagebuch konnten nicht geladen werden.";
+            el("diary-status").textContent = "Dein Fototagebuch konnte nicht geladen werden.";
             el("diary-retry").hidden = false;
         }
         render();
@@ -107,7 +143,7 @@
     el("upload-button").onclick = () => el("proof").click();
     el("proof").onchange = async event => {
         const file = event.target.files[0], owner = account;
-        if (!file || busy || !owner || !storageOK) return;
+        if (!file || busy || !owner || !storageOK || !catalogOnline) return;
         busy = true;
         render();
         const report = msg => { if (account===owner) el("feedback").textContent = msg; };
@@ -129,7 +165,7 @@
             const {cp} = match;
             const photoDistance = Math.round(match.meters * 100) / 100;
             const awarded = score(cp, photoDistance);
-            if (awarded === null) throw Error("Für "+cp.name+" ist noch keine Referenzstrecke hinterlegt. Der Checkpoint ist noch nicht wertbar.");
+            if (awarded === null) throw Error("Das Foto liegt außerhalb des erlaubten Radius.");
             if (account !== owner) return;
             const existing = saved.find(v => v.id === cp.id);
             if (existing?.capturedOn) throw Error(cp.name+" hast du bereits gesammelt.");
@@ -142,6 +178,9 @@
                     .is("captured_on", null).select("checkpoint_id")
                 : await visits.insert({...fields, user_id: owner.userId, checkpoint_id: cp.id}).select("checkpoint_id");
             if (error?.code === "23505") throw Error("Diesen Checkpoint hast du bereits gesammelt.");
+            if (error?.code === "PGRST204" || error?.code === "42703") {
+                throw Error("Die Datenbank muss für die Fotowertung aktualisiert werden. Bitte informiere das Explorer-Team.");
+            }
             if (error) throw Error("Das Foto konnte nicht in deinem Konto gespeichert werden. Bitte versuche es erneut.");
             if (!data?.length) throw Error("Der Checkpoint wurde inzwischen gesammelt.");
             if (account === owner) {
@@ -159,18 +198,37 @@
     };
     async function syncMap() {
         const consent = window.RCM_CONSENT;
-        if (!account || !checkpoints.length || !consent.osmAllowed()) {
+        const mapStatus = el("map-status");
+        if (!account || !consent.osmAllowed()) {
             map?.remove(); map = null; markers.clear();
-            el("map").hidden = true; el("gate").hidden = false; return;
+            el("map").hidden = true; el("gate").hidden = false;
+            el("mapText").textContent = mapPermissionMessage;
+            el("settings").hidden = false;
+            mapStatus.hidden = true;
+            return;
         }
         try {
-            leaflet ||= await consent.loadLeaflet();
-            if (!account || !checkpoints.length || !consent.osmAllowed()) return;
-            const needsBounds = !map;
+            el("gate").hidden = true;
             if (!map) {
-                el("gate").hidden = true; el("map").hidden = false;
+                mapStatus.textContent = "Karte wird geladen …";
+                mapStatus.hidden = false;
+            }
+            leaflet ||= await consent.loadLeaflet();
+            if (!account || !consent.osmAllowed()) return;
+            const needsBounds = !map;
+            let added = 0;
+            if (!map) {
+                el("map").hidden = false;
                 map = leaflet.map("map",{scrollWheelZoom:false});
-                leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+                const tiles = leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+                tiles.on("tileerror", () => {
+                    mapStatus.textContent = "Ein Teil der Karte konnte nicht geladen werden. Die Checkpoint-Liste bleibt verfügbar.";
+                    mapStatus.hidden = false;
+                });
+                tiles.on("load", () => {
+                    if (mapStatus.textContent === "Karte wird geladen …") mapStatus.hidden = true;
+                });
+                tiles.addTo(map);
             }
             const activeIds = new Set(checkpoints.map(cp => cp.id));
             for (const [id, marker] of markers) {
@@ -184,10 +242,21 @@
                 const marker = leaflet.circleMarker([cp.lat,cp.lon],{color:"#fff",weight:3,fillOpacity:1}).addTo(map).bindTooltip(title);
                 marker.on("click",()=>select(checkpoints.find(current => current.id === cp.id) ?? cp));
                 markers.set(cp.id,marker);
+                added++;
             });
-            if (needsBounds) map.fitBounds(checkpoints.map(cp=>[cp.lat,cp.lon]),{padding:[25,25],maxZoom:15});
+            if (checkpoints.length && (needsBounds || added === checkpoints.length)) {
+                map.fitBounds(checkpoints.map(cp=>[cp.lat,cp.lon]),{padding:[25,25],maxZoom:15});
+            } else if (needsBounds) {
+                map.setView([52.13,11.63],10);
+            }
             render();
-        } catch { el("mapText").textContent = "Karte nicht verfügbar. Du kannst alle Orte über die Liste auswählen."; }
+        } catch {
+            if (!account || !consent.osmAllowed()) return;
+            map?.remove(); map = null; markers.clear();
+            el("map").hidden = true;
+            mapStatus.textContent = "Die Karte konnte nicht geladen werden. Du kannst die Checkpoints aus der Liste auswählen.";
+            mapStatus.hidden = false;
+        }
     }
     el("settings").onclick = () => window.RCM_CONSENT.showSettings();
     el("places").onchange = event => {
@@ -195,16 +264,21 @@
         if (checkpoint) select(checkpoint);
     };
     el("diary-retry").onclick = () => refresh();
+    el("catalog-retry").onclick = () => refresh();
     document.addEventListener("explorer-account-change", event => {
         account = event.detail;
         loadVersion++;
         saved = [];
         storageOK = false;
+        catalogOnline = false;
         checkpoints = [];
         selected = undefined;
         el("feedback").textContent = "";
         el("diary-status").textContent = account ? "Einträge werden geladen …" : "";
         el("diary-retry").hidden = true;
+        el("catalog-status").hidden = !account;
+        el("catalog-status").textContent = account ? "Checkpoints werden geladen …" : "";
+        el("catalog-retry").hidden = true;
         render();
         syncMap();
         if (account) setTimeout(refresh, 0);

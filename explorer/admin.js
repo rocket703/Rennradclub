@@ -8,31 +8,17 @@
     const removeForm = el("admin-remove-form");
     const removeFields = el("admin-remove-fields");
     const existing = el("admin-existing");
-    const existingRoute = el("admin-existing-route");
-    const existingAscent = el("admin-existing-ascent");
     let account = null;
-
-    existing.onchange = () => {
-        const selected = existing.selectedOptions[0];
-        existingRoute.value = selected?.dataset.route ?? "";
-        existingAscent.value = selected?.dataset.ascent ?? "";
-    };
 
     async function refreshExisting(owner) {
         removeFields.disabled = true;
         try {
             const {data, error} = await owner.client.from("explorer_checkpoints")
-                .select("id,name,category,route_km,ascent_m").eq("active", true).order("name");
+                .select("id,name,category").eq("active", true).order("name");
             if (account !== owner) return;
             if (error) throw error;
             const placeholder = new Option(data.length ? "Checkpoint auswählen" : "Keine aktiven Checkpoints", "");
-            existing.replaceChildren(placeholder, ...data.map(cp => {
-                const option = new Option(cp.name+" · "+cp.category, cp.id);
-                option.dataset.route = cp.route_km ?? "";
-                option.dataset.ascent = cp.ascent_m ?? "";
-                return option;
-            }));
-            existing.onchange();
+            existing.replaceChildren(placeholder, ...data.map(cp => new Option(cp.name+" · "+cp.category, cp.id)));
             removeFields.disabled = !data.length;
         } catch {
             if (account === owner) status.textContent = "Die Liste der Checkpoints konnte nicht geladen werden.";
@@ -76,9 +62,7 @@
             description: text("description"),
             lat: Number(coordinates[1]),
             lon: Number(coordinates[2]),
-            radius: Number(values.get("radius")),
-            route_km: Number(values.get("route_km")),
-            ascent_m: Number(values.get("ascent_m"))
+            radius: Number(values.get("radius"))
         };
         if (!checkpoint.name || !checkpoint.category || !checkpoint.description) {
             status.textContent = "Bitte ergänze Name, Kategorie und Fotoaufgabe.";
@@ -89,7 +73,7 @@
         status.textContent = "Checkpoint wird veröffentlicht …";
         try {
             const {data, error} = await owner.client.from("explorer_checkpoints")
-                .insert(checkpoint).select("id,name,route_km,ascent_m,radius").single();
+                .insert(checkpoint).select("id,name,lat,lon,radius").single();
             if (account !== owner) return;
             if (error) throw error;
             form.reset();
@@ -112,22 +96,14 @@
         const owner = account;
         const id = existing.value;
         if (!owner || panel.hidden || fields.disabled || removeFields.disabled || !id) return;
-        const removing = event.submitter?.value === "remove";
         const name = existing.selectedOptions[0].textContent;
-        if (removing && !window.confirm(name + " aus dem Parcours entfernen? Der Checkpoint zählt dann nicht mehr zur Wertung. Fotos bleiben im Tagebuch.")) return;
+        if (!window.confirm(name + " aus dem Parcours entfernen? Der Checkpoint zählt dann nicht mehr zur Wertung. Fotos bleiben im Tagebuch.")) return;
         fields.disabled = removeFields.disabled = true;
         try {
-            const {data, error} = removing
-                ? await owner.client.rpc("explorer_remove_checkpoint", {p_checkpoint_id: id})
-                : await owner.client.rpc("explorer_set_checkpoint_route", {
-                    p_checkpoint_id: id,
-                    p_route_km: Number(existingRoute.value),
-                    p_ascent_m: Number(existingAscent.value)
-                });
+            const {data, error} = await owner.client.rpc("explorer_remove_checkpoint", {p_checkpoint_id: id});
             if (account !== owner) return;
             if (error) throw error;
-            status.textContent = !data ? "Der Checkpoint ist nicht mehr aktiv."
-                : removing ? "Checkpoint aus dem Parcours entfernt." : "Referenzstrecke gespeichert.";
+            status.textContent = data ? "Checkpoint aus dem Parcours entfernt." : "Der Checkpoint ist nicht mehr aktiv.";
             document.dispatchEvent(new CustomEvent("explorer-checkpoint-changed"));
         } catch (error) {
             if (account === owner) status.textContent = error?.code === "42501"

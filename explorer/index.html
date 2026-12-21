@@ -83,11 +83,6 @@
             <input id="admin-radius" name="radius" type="number" min="10" max="2000" step="1" value="50" required>
             <label for="admin-description">Fotoaufgabe</label>
             <textarea id="admin-description" name="description" rows="3" maxlength="600" required></textarea>
-            <label for="admin-route">Fahrradstrecke ab Sternbrücke (km)</label>
-            <input id="admin-route" name="route_km" type="number" min="0" max="1000" step="0.001" required>
-            <label for="admin-ascent">Aufstieg auf dieser Strecke (m)</label>
-            <input id="admin-ascent" name="ascent_m" type="number" min="0" max="20000" step="1" required>
-            <small>Nutze eine feste Fahrradroute, z. B. aus <a href="https://brouter.de/brouter-web/" target="_blank" rel="noopener">BRouter</a> (Profil Trekking).</small>
             <button type="submit">Checkpoint veröffentlichen</button>
         </fieldset>
     </form>
@@ -96,12 +91,7 @@
             <legend>Vorhandenen Checkpoint verwalten</legend>
             <label for="admin-existing">Checkpoint</label>
             <select id="admin-existing" required></select>
-            <label for="admin-existing-route">Fahrradstrecke ab Sternbrücke (km)</label>
-            <input id="admin-existing-route" type="number" min="0" max="1000" step="0.001" required>
-            <label for="admin-existing-ascent">Aufstieg (m)</label>
-            <input id="admin-existing-ascent" type="number" min="0" max="20000" step="1" required>
-            <button type="submit" value="route">Referenzstrecke speichern</button>
-            <button type="submit" value="remove" formnovalidate>Aus dem Parcours entfernen</button>
+            <button type="submit" value="remove">Aus dem Parcours entfernen</button>
         </fieldset>
     </form>
     <p id="admin-status" role="status"></p>
@@ -118,7 +108,8 @@
 </section>
 <section class="panel" aria-labelledby="progress"><h2 id="progress">Dein Fortschritt</h2><p id="score"></p><progress id="bar" aria-label="Gesammelte Checkpoints"></progress><p id="badges"></p></section>
 <section class="panel" id="entdecken"><h2>Checkpoints entdecken</h2>
-<div class="grid"><div><div class="checkpoint-picker"><label for="places">Checkpoint auswählen</label><select id="places" disabled></select></div><div id="map" aria-label="Checkpoint-Karte" hidden></div><div id="gate"><p id="mapText">Für die Karte kannst du OpenStreetMap erlauben. Die Liste funktioniert auch ohne Karte.</p><button id="settings">Karteneinstellungen öffnen</button></div></div>
+<p id="catalog-status" role="status" hidden></p><button id="catalog-retry" type="button" hidden>Checkpoints erneut laden</button>
+<div class="grid"><div><div class="checkpoint-picker"><label for="places">Checkpoint auswählen</label><select id="places" disabled><option>Checkpoints werden geladen …</option></select></div><div id="map" aria-label="Checkpoint-Karte" hidden></div><p id="map-status" role="status" hidden></p><div id="gate"><p id="mapText">Für die Karte kannst du OpenStreetMap erlauben. Die Liste funktioniert auch ohne Karte.</p><button id="settings">Karteneinstellungen öffnen</button></div></div>
 <article id="detail"><small id="category"></small><h3 id="name"></h3><p id="facts"></p>
 <div class="checkpoint-task"><h4>Deine Fotoaufgabe</h4><p id="description"></p></div>
 <figure id="checkpoint-photo" hidden><img id="photo" alt=""><figcaption>Dein Checkpoint-Foto</figcaption></figure>
@@ -128,16 +119,16 @@
     <h2 id="ranking-title">Rangliste</h2>
     <details class="scoring-rules">
         <summary>Wie werden die Punkte berechnet?</summary>
-        <p><strong>Punkte = 50 + 2 × Streckenkilometer + 0,2 × Aufstiegsmeter + Fotobonus.</strong></p>
-        <p>Für jeden Checkpoint gibt es eine feste Fahrrad-Referenzroute ab der Sternbrücke. Es zählen deren Länge und Aufstieg, nicht deine tatsächlich gefahrene Strecke.</p>
+        <p><strong>Punkte = 50 + 2 × geschätzte Streckenkilometer + Fotobonus.</strong></p>
+        <p>Die Strecke schätzen wir für alle Ziele gleich: Luftlinie ab Sternbrücke plus 25 % für Umwege. Deine gefahrene Strecke und Höhenmeter zählen nicht.</p>
         <p>Der Fotobonus beträgt <strong>30 × (1 − Fotoabstand ÷ Radius)²</strong>. Das sind 30 Punkte direkt am Ziel, 7,5 Punkte auf halbem Weg zum Rand und 0 Punkte am Rand. Außerhalb des Radius zählt das Foto nicht. Der Standardradius beträgt 50 m.</p>
-        <p>Beispiel: 20 km, 100 m Aufstieg und ein Foto 25 m vom Ziel entfernt bei 50 m Radius ergeben <strong>117,5 Punkte</strong>. Ältere gewertete Fotos ohne gespeicherten Abstand erhalten keinen Fotobonus.</p>
+        <p>Beispiel: 20 km geschätzte Strecke und ein Foto 25 m vom Ziel entfernt bei 50 m Radius ergeben <strong>97,5 Punkte</strong>. Ältere gewertete Fotos ohne gespeicherten Abstand erhalten keinen Fotobonus.</p>
     </details>
     <p id="ranking-status" role="status"></p>
     <ul id="ranking"></ul>
 </section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-1"></script><script src="vendor/lite.umd.js"></script><script src="challenge.js?v=fotobonus"></script><script src="app.js?v=fotobonus"></script><script src="ranking.js?v=fotobonus"></script><script src="admin.js?v=fotobonus"></script>
+<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-2"></script><script src="vendor/lite.umd.js"></script><script src="challenge.js?v=distanzkarte"></script><script src="app.js?v=distanzkarte"></script><script src="ranking.js?v=distanzkarte"></script><script src="admin.js?v=distanzkarte"></script>
 <script src="auth-config.js"></script><script src="auth.js?v=explorer-einstieg"></script>
 </body></html>

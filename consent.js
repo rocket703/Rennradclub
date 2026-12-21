@@ -6,7 +6,7 @@
     const key = "rcm-consent-v1";
     const lifetime = 180 * 24 * 60 * 60 * 1000;
     const services = {
-        osm: ["OpenStreetMap", "Karten für Explorer und RideWeather. Kartenkacheln kommen von OpenStreetMap, die Kartenbibliothek von unpkg."],
+        osm: ["OpenStreetMap", "Karten für Explorer und RideWeather. Beim Anzeigen werden Kartenkacheln von OpenStreetMap geladen."],
         komoot: ["Komoot", "Zeigt die eingebettete Routenkarte zum Silvester Ride."],
         campai: ["Campai", "Zeigt Termine, Buchung und Anmeldung für Vereinsveranstaltungen."],
         tally: ["Tally", "Zeigt die eingebettete Bikepacking-Umfrage."]
@@ -33,18 +33,26 @@
         if (!allowed("osm")) return Promise.reject(new Error("Karte nicht freigegeben."));
         if (window.L) return Promise.resolve(window.L);
         leafletLoading ??= new Promise((resolve, reject) => {
-            const dist = "https://unpkg.com/leaflet@1.9.4/dist/";
+            const dist = new URL("vendor/leaflet/", root);
             const css = document.createElement("link");
             css.rel = "stylesheet";
-            css.href = dist + "leaflet.css";
+            css.href = new URL("leaflet.css", dist).href;
             const script = document.createElement("script");
-            script.src = dist + "leaflet.js";
-            script.onload = () => resolve(window.L);
-            script.onerror = () => {
+            script.src = new URL("leaflet.js", dist).href;
+            let loaded = 0;
+            const ready = () => {
+                if (++loaded === 2) {
+                    if (window.L) resolve(window.L);
+                    else fail();
+                }
+            };
+            const fail = () => {
                 css.remove();
                 script.remove();
                 reject(new Error("Leaflet konnte nicht geladen werden."));
             };
+            css.onload = script.onload = ready;
+            css.onerror = script.onerror = fail;
             document.head.append(css, script);
         }).catch(error => {
             leafletLoading = undefined;
