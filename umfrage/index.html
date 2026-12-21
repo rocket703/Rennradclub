@@ -9,6 +9,7 @@
   <link rel="icon" type="image/x-icon" href="../img/favicon/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon/favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../img/favicon/apple-touch-icon.png">
+  <link rel="stylesheet" href="../navigation.css">
   <style>
     :root {
       color-scheme: light;
@@ -26,21 +27,9 @@
     body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: var(--text); background: var(--bg); line-height: 1.6; }
     a { color: inherit; }
     button { font: inherit; }
-    button:focus-visible, a:focus-visible { outline: 3px solid #76baff; outline-offset: 4px; }
+    main button:focus-visible, main a:focus-visible, .site-footer a:focus-visible { outline: 3px solid #76baff; outline-offset: 4px; }
     [hidden] { display: none !important; }
     .wrap { width: min(1100px, calc(100% - 48px)); margin-inline: auto; }
-
-    /* Eigenständiger Header mit den Farb- und Wortmarken der Vereinsseite. */
-    .site-header { background: #fff; border-bottom: 1px solid #e5eaf2; position: relative; z-index: 5; }
-    .header-inner { min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-    .brand { text-decoration: none; display: inline-flex; align-items: center; gap: 14px; color: var(--navy); font-weight: 850; font-size: 1.05rem; letter-spacing: -.025em; line-height: 1.1; }
-    .brand img { width: 55px; height: 55px; object-fit: contain; }
-    .brand small { display: block; font-weight: 650; font-size: .78rem; letter-spacing: .005em; margin-top: 4px; }
-    .header-nav { display: flex; gap: 24px; align-items: center; }
-    .header-nav a { text-decoration: none; color: var(--navy); font-size: .91rem; font-weight: 650; }
-    .header-nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
-    .header-nav .back { border: 1px solid #cbd9e9; border-radius: 999px; padding: 10px 17px; white-space: nowrap; }
-    .header-nav .back:hover { background: #edf4fc; text-decoration: none; }
 
     .hero { background: linear-gradient(119deg, #071e41 0%, #0a2e64 58%, #17559b 100%); color: #fff; overflow: hidden; position: relative; }
     .hero::before { content: ""; position: absolute; top: -360px; right: -130px; width: 750px; height: 750px; border: 1px solid rgba(255,255,255,.12); border-radius: 46% 54% 62% 38%; transform: rotate(18deg); box-shadow: 0 0 0 48px rgba(255,255,255,.025), 0 0 0 102px rgba(255,255,255,.025), 0 0 0 161px rgba(255,255,255,.017); pointer-events: none; }
@@ -98,12 +87,6 @@
     }
     @media (max-width: 600px) {
       .wrap { width: min(100% - 32px, 1100px); }
-      .header-inner { min-height: 75px; }
-      .brand { gap: 9px; font-size: .91rem; }
-      .brand img { width: 44px; height: 44px; }
-      .brand small { font-size: .72rem; }
-      .header-nav a:not(.back) { display: none; }
-      .header-nav .back { padding: 8px 12px; font-size: .78rem; }
       .hero-inner { padding: 54px 0 59px; }
       h1 { margin: 18px 0; }
       .hero-lead { font-size: 1rem; }
@@ -122,19 +105,56 @@
   </style>
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="../" aria-label="Zur Startseite des Radsportclub Magdeburg e.V.">
-        <img src="../img/logo.svg" alt="" onerror="this.style.display='none'">
-        <span>Radsportclub<small>Magdeburg e.V.</small></span>
-      </a>
-      <nav class="header-nav" aria-label="Seitennavigation">
-        <a href="../#events">Termine</a>
-        <a href="../#about">Über uns</a>
-        <a href="../" class="back">← Zur Startseite</a>
-      </nav>
-    </div>
-  </header>
+
+    <header class="main-header">
+        <div class="header-container">
+            <div class="logo">
+                <a href="../index.html#top" aria-label="Zur Startseite">
+                    <img src="../img/logo.svg" alt="Radsportclub Magdeburg e.V." class="header-logo">
+                    <span class="logo-text">
+                        Radsportclub<br>
+                        <span class="logo-kicker">Magdeburg e.V.</span>
+                    </span>
+                </a>
+            </div>
+
+            <button class="menu-trigger" id="menu-trigger" type="button" aria-label="Menü öffnen" aria-controls="main-nav" aria-expanded="false">
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
+                <ul>
+                    <li><a href="../index.html#aktuelles">Aktuelles</a></li>
+                    <li><a href="../index.html#events">Termine</a></li>
+                    <li class="has-submenu">
+                        <a href="../index.html#events" class="nav-parent" aria-haspopup="true">
+                            <span>Veranstaltungen</span>
+                            <span class="nav-chevron" aria-hidden="true"></span>
+                        </a>
+                        <ul class="submenu">
+                            <li><a href="../training/">Funktionelles Training</a></li>
+                            <li><a href="../alleycat/">Alley Cat 2027</a></li>
+                            <li><a href="../umfrage/">Bikepacking-Umfrage 2027</a></li>
+                        </ul>
+                    </li>
+                    <li><a href="../Sponsoren/index.html">Partner</a></li>
+                    <li class="has-submenu">
+                        <a href="../index.html#about" class="nav-parent" aria-haspopup="true">
+                            <span>Über uns</span>
+                            <span class="nav-chevron" aria-hidden="true"></span>
+                        </a>
+                        <ul class="submenu">
+                            <li><a href="../index.html#about">Unsere Philosophie</a></li>
+                            <li><a href="../ueber-uns/geschichte.html">Vereinsgeschichte</a></li>
+                            <li><a href="../ueber-uns/dokumente.html">Dokumente</a></li>
+                        </ul>
+                    </li>
+                    <li><a href="../index.html#contact">Kontakt</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
 
   <main>
     <section class="hero" aria-labelledby="page-title">
@@ -212,6 +232,7 @@
     </div>
   </footer>
 
+  <script src="../navigation.js"></script>
   <script>
     (function () {
       const button = document.getElementById('load-tally');

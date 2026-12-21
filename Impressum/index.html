@@ -6,6 +6,7 @@
     <meta name="description" content="Impressum des Radsportclub Magdeburg e.V.">
     <title>Impressum | Radsportclub Magdeburg e.V.</title>
     <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../navigation.css">
     <link rel="icon" type="image/x-icon" href="../img/favicon/favicon.ico">
     <link rel="icon" type="image/png" sizes="32x32" href="../img/favicon/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="../img/favicon/favicon-16x16.png">
@@ -20,7 +21,7 @@
     <header class="main-header">
         <div class="header-container">
             <div class="logo">
-                <a href="../index.html" aria-label="Zur Startseite">
+                <a href="../index.html#top" aria-label="Zur Startseite">
                     <img src="../img/logo.svg" alt="Radsportclub Magdeburg e.V." class="header-logo">
                     <span class="logo-text">
                         Radsportclub<br>
@@ -38,7 +39,18 @@
                 <ul>
                     <li><a href="../index.html#aktuelles">Aktuelles</a></li>
                     <li><a href="../index.html#events">Termine</a></li>
-                    <li><a href="../Sponsoren/">Partner</a></li>
+                    <li class="has-submenu">
+                        <a href="../index.html#events" class="nav-parent" aria-haspopup="true">
+                            <span>Veranstaltungen</span>
+                            <span class="nav-chevron" aria-hidden="true"></span>
+                        </a>
+                        <ul class="submenu">
+                            <li><a href="../training/">Funktionelles Training</a></li>
+                            <li><a href="../alleycat/">Alley Cat 2027</a></li>
+                            <li><a href="../umfrage/">Bikepacking-Umfrage 2027</a></li>
+                        </ul>
+                    </li>
+                    <li><a href="../Sponsoren/index.html">Partner</a></li>
                     <li class="has-submenu">
                         <a href="../index.html#about" class="nav-parent" aria-haspopup="true">
                             <span>Über uns</span>
@@ -147,6 +159,7 @@
     </footer>
 
     <script src="../consent.js"></script>
+    <script src="../navigation.js"></script>
     <script src="../script.js"></script>
 </body>
 </html>

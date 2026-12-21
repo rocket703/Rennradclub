@@ -4,44 +4,64 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>404 - Kette gerissen | Magdeburger Radsportclub e.V.</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/navigation.css">
 
-    <link rel="icon" type="image/x-icon" href="img/favicon/favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="img/favicon/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="img/favicon/favicon-16x16.png">
+    <link rel="icon" type="image/x-icon" href="/img/favicon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/img/favicon/favicon-16x16.png">
 
-<link rel="apple-touch-icon" sizes="180x180" href="img/favicon/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/img/favicon/apple-touch-icon.png">
 
-<link rel="manifest" href="img/favicon/site.webmanifest">
+<link rel="manifest" href="/img/favicon/site.webmanifest">
     </head>
 <body>
 
     <header class="main-header">
         <div class="header-container">
             <div class="logo">
-                <a href="Rrennradclub/index.html">
-                    <img src="img/logo.svg" alt="Radsportclub Magdeburg e.V." class="header-logo">
-                   <span class="logo-text">
-    Radsportclub<br><span class="logo-kicker">Magdeburg e.V.</span>
-</span>
+                <a href="/index.html#top" aria-label="Zur Startseite">
+                    <img src="/img/logo.svg" alt="Radsportclub Magdeburg e.V." class="header-logo">
+                    <span class="logo-text">
+                        Radsportclub<br>
+                        <span class="logo-kicker">Magdeburg e.V.</span>
+                    </span>
                 </a>
             </div>
-            
-            <button class="menu-trigger" id="menu-trigger" aria-label="Menü">
-                <span></span><span></span>
+
+            <button class="menu-trigger" id="menu-trigger" type="button" aria-label="Menü öffnen" aria-controls="main-nav" aria-expanded="false">
+                <span></span>
+                <span></span>
             </button>
 
-           <nav class="main-nav" id="main-nav">
+            <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
                 <ul>
-                    <li><a href="index.html#events">Events</a></li>
-                    <li><a href="Sponsoren/index.html">Partner</a></li>
+                    <li><a href="/index.html#aktuelles">Aktuelles</a></li>
+                    <li><a href="/index.html#events">Termine</a></li>
                     <li class="has-submenu">
-                        <a href="#">Über uns</a>
+                        <a href="/index.html#events" class="nav-parent" aria-haspopup="true">
+                            <span>Veranstaltungen</span>
+                            <span class="nav-chevron" aria-hidden="true"></span>
+                        </a>
                         <ul class="submenu">
-                            <li><a href="ueber-uns/geschichte.html">Vereinsgeschichte</a></li>
-                            <li><a href="ueber-uns/dokumente.html">Dokumente</a></li>
+                            <li><a href="/training/">Funktionelles Training</a></li>
+                            <li><a href="/alleycat/">Alley Cat 2027</a></li>
+                            <li><a href="/umfrage/">Bikepacking-Umfrage 2027</a></li>
                         </ul>
-                    <li><a href="index.html/#contact">Kontakt</a></li>
+                    </li>
+                    <li><a href="/Sponsoren/index.html">Partner</a></li>
+                    <li class="has-submenu">
+                        <a href="/index.html#about" class="nav-parent" aria-haspopup="true">
+                            <span>Über uns</span>
+                            <span class="nav-chevron" aria-hidden="true"></span>
+                        </a>
+                        <ul class="submenu">
+                            <li><a href="/index.html#about">Unsere Philosophie</a></li>
+                            <li><a href="/ueber-uns/geschichte.html">Vereinsgeschichte</a></li>
+                            <li><a href="/ueber-uns/dokumente.html">Dokumente</a></li>
+                        </ul>
+                    </li>
+                    <li><a href="/index.html#contact">Kontakt</a></li>
                 </ul>
             </nav>
         </div>
@@ -53,7 +73,7 @@
                 <h1 class="error-code">Err 404</h1>
                 
                 <div class="wheel-spinner-container">
-                    <img src="img/felge.png" alt="Drehendes Rad" class="infinite-spin-wheel">
+                    <img src="/img/felge.png" alt="Drehendes Rad" class="infinite-spin-wheel">
                 </div>
 
                 <h2 class="error-title">Hier geht der Asphalt aus.</h2>
@@ -63,7 +83,7 @@
                 </p>
 
                 <div style="margin-top: 40px;">
-                    <a href="index.html" class="btn btn-primary">Zurück zum Start</a>
+                    <a href="/index.html" class="btn btn-primary">Zurück zum Start</a>
                  </div>
             </div>
         </section>
@@ -72,9 +92,9 @@
     <footer class="main-footer">
         <div class="footer-wrap">
             <div class="footer-links">
-                <a href="Impressum/">Impressum</a>
+                <a href="/Impressum/">Impressum</a>
                 <span class="pipe">|</span>
-                <a href="Datenschutz/">Datenschutz</a>
+                <a href="/Datenschutz/">Datenschutz</a>
             </div>
             <div class="footer-credit">
                 design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/" target="_blank" rel="noopener">r³webdesign</a>
@@ -82,7 +102,8 @@
         </div>
     </footer>
 
-    <script src="consent.js"></script>
-    <script src="script.js"></script>
+    <script src="/consent.js"></script>
+    <script src="/navigation.js"></script>
+    <script src="/script.js"></script>
 </body>
 </html>
