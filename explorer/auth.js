@@ -6,14 +6,22 @@
     const fields = el("account-fields");
     const email = el("account-email");
     const password = el("account-password");
+    const names = [el("account-first-name"), el("account-last-name")];
     const status = el("account-status");
     const logout = el("account-logout");
     const {url, publishableKey} = ExplorerAuthConfig;
     let registering = false;
     let auth;
+    let activeUserId;
+    let client;
 
     function setMode(signup) {
         registering = signup;
+        el("account-names").hidden = !signup;
+        for (const input of names) {
+            input.disabled = !signup;
+            input.required = signup;
+        }
         password.value = "";
         password.autocomplete = signup ? "new-password" : "current-password";
         password.minLength = signup ? 8 : 0;
@@ -26,7 +34,20 @@
         const signedIn = Boolean(session?.user);
         form.hidden = signedIn;
         el("account-session").hidden = !signedIn;
-        el("account-user").textContent = signedIn ? session.user.email : "";
+        const profile = session?.user?.user_metadata;
+        const fullName = [profile?.first_name, profile?.last_name]
+            .filter(name => typeof name === "string" && name.trim()).join(" ");
+        el("account-user").textContent = signedIn ? fullName || session.user.email : "";
+        el("challenge-content").hidden = !signedIn;
+        el("challenge-link").href = signedIn ? "#entdecken" : "#konto";
+        el("challenge-link").textContent = signedIn ? "Checkpoints entdecken ↓" : "Zum Explorer-Konto ↓";
+        const userId = session?.user.id;
+        if (userId !== activeUserId) {
+            activeUserId = userId;
+            document.dispatchEvent(new CustomEvent("explorer-account-change", {
+                detail: userId ? {client, userId} : null
+            }));
+        }
         if (signedIn) form.reset();
     }
 
@@ -52,13 +73,21 @@
         if (!auth || fields.disabled) return;
         const credentials = {email: email.value.trim(), password: password.value};
         const signup = registering;
+        const [firstName, lastName] = names.map(input => input.value.trim());
+        if (signup && (!firstName || !lastName)) {
+            status.textContent = "Bitte gib deinen Vor- und Nachnamen ein.";
+            return;
+        }
         fields.disabled = true;
         status.textContent = signup ? "Registrierung läuft …" : "Anmeldung läuft …";
         try {
             const result = signup
                 ? await auth.signUp({
                     ...credentials,
-                    options: {emailRedirectTo: new URL("./", location.href).href}
+                    options: {
+                        emailRedirectTo: new URL("./", location.href).href,
+                        data: {first_name: firstName, last_name: lastName}
+                    }
                 })
                 : await auth.signInWithPassword(credentials);
             if (result.error) throw result.error;
@@ -108,9 +137,10 @@
                 script.onerror = reject;
                 document.head.append(script);
             });
-            auth = window.supabase.createClient(url, publishableKey, {
+            client = window.supabase.createClient(url, publishableKey, {
                 auth: {flowType: "pkce", storageKey: "rcm-explorer-auth"}
-            }).auth;
+            });
+            auth = client.auth;
             const {data, error} = await auth.getSession();
             if (error && !isConfirmation) throw error;
             showSession(data?.session);

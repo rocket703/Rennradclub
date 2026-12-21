@@ -3,16 +3,22 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RCM Explorer Challenge · Radsportclub Magdeburg e.V.</title>
-<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css">
+<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=cloud-1">
 </head>
 <body><div id="site-header"></div>
 <main class="explorer">
-<header class="cover"><div><strong>MAGDEBURG & UMGEBUNG · 2027</strong><h1>RCM Explorer Challenge</h1><p>Fahr los, schau genauer hin und sammle Orte statt Bestzeiten. Ein Foto von unterwegs macht deinen Besuch zum Checkpoint.</p><a href="#entdecken">Checkpoints entdecken ↓</a></div></header>
+<header class="cover"><div><strong>MAGDEBURG & UMGEBUNG · 2027</strong><h1>RCM Explorer Challenge</h1><p>Fahr los, schau genauer hin und sammle Orte statt Bestzeiten.</p><a id="challenge-link" href="#konto">Zum Explorer-Konto ↓</a></div></header>
 <section class="panel" id="konto" aria-labelledby="account-title">
     <h2 id="account-title">Explorer-Konto</h2>
-    <p>Fotos und Fortschritt bleiben in diesem Browser, auch nach der Abmeldung. Sie werden noch nicht mit deinem Konto synchronisiert.</p>
+    <p>Melde dich an, um Checkpoints zu entdecken und deinen Fortschritt auf mehreren Geräten zu sehen.</p>
     <form id="account-form" method="post" hidden>
         <fieldset id="account-fields" disabled>
+            <div class="account-names" id="account-names" hidden>
+                <label for="account-first-name">Vorname</label>
+                <input id="account-first-name" autocomplete="given-name" maxlength="80" disabled>
+                <label for="account-last-name">Nachname</label>
+                <input id="account-last-name" autocomplete="family-name" maxlength="80" disabled>
+            </div>
             <label for="account-email">E-Mail-Adresse</label>
             <input id="account-email" type="email" autocomplete="username" required>
             <label for="account-password">Passwort</label>
@@ -30,14 +36,16 @@
     </div>
     <p id="account-status" role="status">Die Kontofunktion ist derzeit nicht verfügbar.</p>
 </section>
+<div id="challenge-content" hidden>
 <section class="panel" aria-labelledby="progress"><h2 id="progress">Dein Fortschritt</h2><p id="score"></p><progress id="bar" aria-label="Gesammelte Checkpoints"></progress><p id="badges"></p></section>
 <section class="panel" id="entdecken"><h2>Checkpoints entdecken</h2><p>Beispielparcours · Wähle einen Ort auf der Karte oder in der Liste.</p>
 <div class="grid"><div><div id="map" aria-label="Checkpoint-Karte" hidden></div><div id="gate"><p id="mapText">Die Karte lädt erst mit deiner OpenStreetMap-Freigabe.</p><button id="settings">Karteneinstellungen öffnen</button></div><div id="places" aria-label="Checkpoint-Auswahl"></div></div>
 <article id="detail"><small id="category"></small><h3 id="name"></h3><p id="description"></p><p id="facts"></p><figure><img id="photo" alt=""><figcaption id="caption"></figcaption></figure>
-<label for="proof"><b>Besuch mit Foto bestätigen</b></label><p>Wähle ein selbst aufgenommenes JPEG mit GPS-Daten. Die Prüfung bleibt auf deinem Gerät.</p><input type="file" id="proof" accept="image/jpeg,.jpg,.jpeg"><p role="status" id="feedback"></p></article></div></section>
-<section class="panel"><h2>Dein Fototagebuch</h2><p>Nur in diesem Browser gespeichert. Beim Löschen der Websitedaten gehen deine Einträge verloren.</p><div id="diary"></div></section>
-<section class="panel"><h2>Rangliste</h2><p>Demo mit fiktiven Teilnehmenden und deinem lokalen Punktestand. Konten sind noch nicht mit der Rangliste verbunden; Ergebnisse werden nicht serverseitig geprüft.</p><ol id="ranking"></ol></section>
+<label for="proof"><b>Besuch mit Foto bestätigen</b></label><p>Wähle ein selbst aufgenommenes JPEG mit GPS-Daten. Der Browser prüft den Standort. Gespeichert wird nur eine verkleinerte Kopie ohne GPS-Metadaten.</p><input type="file" id="proof" accept="image/jpeg,.jpg,.jpeg" disabled><p role="status" id="feedback"></p></article></div></section>
+<section class="panel"><h2>Dein Fototagebuch</h2><p>Fotos und Checkpoints werden privat in deinem Konto gespeichert. Ältere Fotos aus der lokalen Vorschau werden nicht automatisch übernommen.</p><p id="diary-status" role="status"></p><button id="diary-retry" type="button" hidden>Erneut laden</button><div id="diary"></div></section>
+<section class="panel"><h2>Rangliste</h2><p>Demo mit fiktiven Teilnehmenden und deinem Punktestand. Ergebnisse werden noch nicht serverseitig geprüft.</p><ol id="ranking"></ol></section>
+</div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-1"></script><script src="../consent.js?v=explorer-1"></script><script src="vendor/mini.umd.js"></script><script src="challenge.js"></script><script src="app.js"></script>
-<script src="auth-config.js"></script><script src="auth.js"></script>
+<script src="../navigation.js?v=explorer-1"></script><script src="../consent.js?v=explorer-1"></script><script src="vendor/mini.umd.js"></script><script src="challenge.js?v=cloud-1"></script><script src="app.js?v=cloud-1"></script>
+<script src="auth-config.js"></script><script src="auth.js?v=cloud-1"></script>
 </body></html>

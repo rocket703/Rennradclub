@@ -1,8 +1,10 @@
 (() => {
-    const {checkpoints,distance,visits,thumbnail} = ExplorerChallenge;
+    const {checkpoints,distance,thumbnail} = ExplorerChallenge;
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
     let selected = checkpoints[0], saved = [], busy = false, storageOK = false, map;
+    let account = null;
+    let loadVersion = 0;
     const markers = new Map();
     function select(cp) {
         selected = cp;
@@ -43,21 +45,36 @@
             figure.append(image,node("figcaption",name+" · "+new Date(v.time).toLocaleDateString("de-DE")));
             return figure;
         }));
-        if (!saved.length) el("diary").textContent = "Noch keine Fotos gesammelt.";
-        const rows = [["Elberadlerin",55],["Speichenfuchs",20],["Du (lokal)",points]];
+        if (storageOK && !saved.length) el("diary").textContent = "Noch keine Fotos gesammelt.";
+        const rows = [["Elberadlerin",55],["Speichenfuchs",20],["Du",points]];
         el("ranking").replaceChildren(...rows.sort((a,b)=>b[1]-a[1]).map(([name,n])=>node("li",name+" · "+n+" Punkte")));
     }
     async function refresh() {
-        try { saved = await visits(); storageOK = true; }
-        catch { storageOK = false; el("feedback").textContent = "Der lokale Fotospeicher ist nicht verfügbar."; }
+        if (!account) return;
+        const version = ++loadVersion;
+        try {
+            const {data, error} = await account.client.from("explorer_visits")
+                .select("checkpoint_id,photo,collected_at").eq("user_id", account.userId);
+            if (version !== loadVersion) return;
+            if (error) throw error;
+            saved = data.map(row => ({id:row.checkpoint_id, photo:row.photo, time:Date.parse(row.collected_at)}));
+            storageOK = true;
+            el("diary-status").textContent = "";
+            el("diary-retry").hidden = true;
+        } catch {
+            if (version !== loadVersion) return;
+            storageOK = false;
+            el("diary-status").textContent = "Deine Einträge konnten nicht geladen werden.";
+            el("diary-retry").hidden = false;
+        }
         render();
     }
     el("proof").onchange = async event => {
-        const cp = selected, file = event.target.files[0];
-        if (!file || busy) return;
+        const cp = selected, file = event.target.files[0], owner = account;
+        if (!file || busy || !owner || !storageOK) return;
         busy = true;
         render();
-        const report = msg => { if (selected===cp) el("feedback").textContent = msg; };
+        const report = msg => { if (account===owner && selected===cp) el("feedback").textContent = msg; };
         report("Foto wird geprüft …");
         try {
             if (file.size > 25*1024*1024) throw Error("Bitte wähle ein JPEG unter 25 MB.");
@@ -69,10 +86,17 @@
             const meters = distance(gps.latitude,gps.longitude,cp);
             if (meters > cp.radius) throw Error("Außerhalb des Radius: "+Math.ceil(meters)+" m entfernt, erlaubt sind "+cp.radius+" m.");
             const photo = await thumbnail(file);
-            await visits({id:cp.id,time:Date.now(),photo});
+            if (account !== owner) return;
+            const {error} = await owner.client.from("explorer_visits").insert({
+                user_id: owner.userId,
+                checkpoint_id: cp.id,
+                photo
+            });
+            if (error?.code === "23505") throw Error("Diesen Checkpoint hast du bereits gesammelt.");
+            if (error) throw Error("Das Foto konnte nicht in deinem Konto gespeichert werden. Bitte versuche es erneut.");
             report("Checkpoint gesammelt! Dein Foto ist im Tagebuch.");
         } catch (error) {
-            report(error.name==="ConstraintError" ? "Diesen Checkpoint hast du bereits gesammelt." : error.name==="Error" ? error.message : "Das Foto konnte nicht gelesen oder lokal gespeichert werden.");
+            report(error.name==="Error" ? error.message : "Das Foto konnte nicht gelesen oder gespeichert werden.");
         } finally {
             busy = false;
             el("proof").value = "";
@@ -81,13 +105,13 @@
     };
     async function syncMap() {
         const consent = window.RCM_CONSENT;
-        if (!consent.osmAllowed()) {
+        if (!account || !consent.osmAllowed()) {
             map?.remove(); map = null; markers.clear();
             el("map").hidden = true; el("gate").hidden = false; return;
         }
         try {
             const L = await consent.loadLeaflet();
-            if (map || !consent.osmAllowed()) return;
+            if (!account || map || !consent.osmAllowed()) return;
             el("gate").hidden = true; el("map").hidden = false;
             map = L.map("map",{scrollWheelZoom:false});
             L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
@@ -101,7 +125,21 @@
         } catch { el("mapText").textContent = "Karte nicht verfügbar. Du kannst alle Orte über die Liste auswählen."; }
     }
     el("settings").onclick = () => window.RCM_CONSENT.showSettings();
+    el("diary-retry").onclick = refresh;
+    document.addEventListener("explorer-account-change", event => {
+        account = event.detail;
+        loadVersion++;
+        saved = [];
+        storageOK = false;
+        selected = checkpoints[0];
+        el("feedback").textContent = "";
+        el("diary-status").textContent = account ? "Einträge werden geladen …" : "";
+        el("diary-retry").hidden = true;
+        render();
+        syncMap();
+        if (account) setTimeout(refresh, 0);
+    });
     document.addEventListener("rcm-consent-change",syncMap);
     window.addEventListener("focus",refresh);
-    render(); refresh(); syncMap();
+    render();
 })();

@@ -33,6 +33,7 @@
     gap: 8px;
     margin-top: 8px;
 }
+.account-names { display: grid; gap: 8px; }
 
 #account-submit { background: var(--ink); color: white; }
 #konto button:disabled { opacity: .65; cursor: wait; }

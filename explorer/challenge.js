@@ -11,26 +11,6 @@ const ExplorerChallenge = (() => {
         const a = Math.sin(rad(cp.lat-lat)/2)**2 + Math.cos(rad(lat))*Math.cos(rad(cp.lat))*Math.sin(rad(cp.lon-lon)/2)**2;
         return 12742000 * Math.asin(Math.sqrt(Math.min(1,a)));
     }
-    let connection;
-    function database() {
-        if (!connection) connection = new Promise((resolve,reject) => {
-            const req = indexedDB.open("rcm-explorer-2027",1);
-            req.onupgradeneeded = () => req.result.createObjectStore("visits",{keyPath:"id"});
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-        });
-        return connection;
-    }
-    async function visits(entry) {
-        const db = await database();
-        return new Promise((resolve,reject) => {
-            const tx = db.transaction("visits",entry ? "readwrite" : "readonly");
-            const store = tx.objectStore("visits");
-            const req = entry ? store.add(entry) : store.getAll();
-            tx.oncomplete = () => resolve(req.result);
-            tx.onabort = () => reject(tx.error);
-        });
-    }
     async function thumbnail(file) {
         const url = URL.createObjectURL(file);
         try {
@@ -45,5 +25,5 @@ const ExplorerChallenge = (() => {
             return canvas.toDataURL("image/jpeg",0.78);
         } finally { URL.revokeObjectURL(url); }
     }
-    return {checkpoints,distance,visits,thumbnail};
+    return {checkpoints,distance,thumbnail};
 })();
