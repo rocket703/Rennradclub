@@ -303,7 +303,7 @@
                 throw new Error("events.json enthält kein Array.");
             }
 
-            allEvents = data;
+            allEvents = data.filter((event) => event.active !== false);
         } catch (error) {
             console.warn("Kalender-Daten konnten nicht geladen werden:", error);
             allEvents = [];

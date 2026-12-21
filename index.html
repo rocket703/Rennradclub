@@ -117,6 +117,25 @@
                 <p class="section-intro">Was beim RCM als Nächstes ansteht.</p>
             </div>
 
+            <article class="current-feature silvester-feature" id="silvester-ride" aria-labelledby="silvester-title">
+                <div class="current-feature-content">
+                    <h3 id="silvester-title">Silvester Ride 2026</h3>
+                    <p>Wir verabschieden das Radsportjahr mit einer gemeinsamen Rennradrunde: <time datetime="2026-12-31">Donnerstag, 31. Dezember 2026</time> · 51,2 km · 110 Höhenmeter.</p>
+                    <p>Startzeit und Treffpunkt findest du beim Event auf Strava.</p>
+                    <div class="silvester-actions">
+                        <a class="btn btn-primary" href="https://www.strava.com/clubs/1491805/group_events/3563116797334109172" target="_blank" rel="noopener noreferrer">Auf Strava anmelden</a>
+                        <a class="btn btn-secondary" href="https://www.komoot.com/de-de/tour/3411889168" target="_blank" rel="noopener noreferrer">Route auf Komoot öffnen</a>
+                    </div>
+                    <div class="silvester-route">
+                        <div id="silvester-route-notice">
+                            <p>Die Karte erscheint, wenn du Komoot in den Cookie-Einstellungen erlaubst.</p>
+                            <button type="button" class="btn btn-secondary" id="silvester-route-settings">Cookie-Einstellungen öffnen</button>
+                        </div>
+                        <div id="silvester-route"></div>
+                    </div>
+                </div>
+            </article>
+
             <article class="current-feature">
                 <div class="current-feature-image">
                     <img src="img/alleycat-2027.jpg" alt="Plakat zur Winter-Alley-Cat 2027 in Magdeburg" loading="lazy" decoding="async">
@@ -375,7 +394,32 @@
         });
     </script>
 
-    <script src="consent.js"></script>
+    <script src="consent.js?v=komoot-1"></script>
+    <script>
+        const silvesterRoute = document.getElementById("silvester-route");
+        const silvesterRouteNotice = document.getElementById("silvester-route-notice");
+
+        function updateSilvesterRoute() {
+            const allowed = window.RCM_CONSENT?.komootAllowed() === true;
+            silvesterRouteNotice.hidden = allowed;
+            if (!allowed) {
+                silvesterRoute.replaceChildren();
+                return;
+            }
+            if (silvesterRoute.firstElementChild) return;
+            const map = document.createElement("iframe");
+            map.src = "https://www.komoot.com/tour/3411889168/embed?hl=de&layout=classic&profile=1";
+            map.title = "Komoot-Karte: Silvester Ride 2026";
+            map.allowFullscreen = true;
+            silvesterRoute.append(map);
+        }
+
+        document.getElementById("silvester-route-settings").addEventListener("click", () => {
+            window.RCM_CONSENT?.showSettings();
+        });
+        document.addEventListener("rcm-consent-change", updateSilvesterRoute);
+        updateSilvesterRoute();
+    </script>
     <script src="navigation.js?v=20261221-2"></script>
     <script src="script.js"></script>
 </body>

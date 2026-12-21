@@ -23,6 +23,7 @@
 
     let leafletLoading = null;
     let campaiConsent = false;
+    let komootConsent = false;
     const consentListeners = new Set();
 
     function dispatchConsentChange() {
@@ -73,6 +74,9 @@
         osmAllowed,
         campaiAllowed() {
             return !visible || campaiConsent;
+        },
+        komootAllowed() {
+            return komootConsent;
         },
         whenOsmAllowed(onAllow, onDeny) {
             let started = false;
@@ -135,7 +139,7 @@
                     description: "Lege fest, welche Dienste wir laden dürfen. Notwendig ist nur die Speicherung deiner Auswahl."
                 },
                 consentNotice: {
-                    description: "Wir setzen keine Analyse- oder Werbe-Cookies. OpenStreetMap auf der Fotomap und Campai für die Trainingsbuchung laden wir erst, wenn du zustimmst. Details stehen in der {privacyPolicy}.",
+                    description: "Die externen Dienste OpenStreetMap, Komoot und Campai laden wir erst, wenn du zustimmst. Details stehen in der {privacyPolicy}.",
                     learnMore: "Einstellungen"
                 },
                 purposes: {
@@ -185,6 +189,10 @@
                     title: "Campai Buchungssystem",
                     description: "Externe Buchungsansicht für das funktionelle Training. Beim Laden werden deine IP-Adresse und technische Browserdaten an Campai übermittelt."
                 },
+                komoot: {
+                    title: "Komoot-Routenkarte",
+                    description: "Zeigt die Route des Silvester Rides an. Beim Laden wird eine Verbindung zu Komoot hergestellt."
+                },
                 osm: {
                     title: "OpenStreetMap",
                     description: "Kartenkacheln und die Bibliothek Leaflet für die Fotomap. Dabei wird deine IP-Adresse an OpenStreetMap und unpkg übermittelt."
@@ -192,6 +200,16 @@
             }
         },
         services: [
+            {
+                name: "komoot",
+                title: "Komoot-Routenkarte",
+                purposes: ["functional"],
+                default: false,
+                callback(consent) {
+                    komootConsent = consent === true;
+                    queueMicrotask(dispatchConsentChange);
+                }
+            },
             {
                 name: "campai",
                 title: "Campai Buchungssystem",

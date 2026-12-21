@@ -23,6 +23,7 @@
     "startDatum": "2026-08-20",
     "frequency": "weekly",
     "titel": "SunDowner Ride",
+    "active": false,
     "description": "Unsere wöchentliche Rennradausfahrt am Donnerstagabend. Eine kompakte Runde rund um Magdeburg mit gemeinsamem Start, guter Stimmung und gemeinsamem Ankommen.",
     "time": "20:00 Uhr",
     "location": "Sternbrücke",
@@ -48,6 +49,13 @@
     "kilometer": "ca. 130 / 210",
     "tempo": "29 - 31 / 27 - 29",
     "website": "https://www.strava.com/clubs/1491805/group_events/3527028440319583754"
+  },
+  {
+    "datum": "2026-12-31",
+    "titel": "Silvester Ride 2026",
+    "description": "Gemeinsame Rennradrunde zum Jahresabschluss. Startzeit, Treffpunkt und Anmeldung findest du auf Strava.",
+    "kilometer": "51,2",
+    "website": "https://www.strava.com/clubs/1491805/group_events/3563116797334109172"
   },
   {
     "datum": "2027-01-23",
