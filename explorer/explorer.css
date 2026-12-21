@@ -127,7 +127,7 @@
     padding: 0;
     border: 0;
 }
-#admin-fields :is(input, textarea), #admin-existing {
+#admin-fields :is(input, textarea), #admin-remove-fields :is(input, select) {
     width: 100%;
     min-height: 44px;
     padding: .6rem .75rem;
@@ -143,4 +143,5 @@
 }
 #admin-remove-fields { margin-top: 20px; }
 #admin-remove-fields legend { font-weight: 700; margin-bottom: 8px; }
-#admin-remove-fields button { justify-self: start; color: #861932; }
+#admin-remove-fields button { justify-self: start; }
+#admin-remove-fields button[value="remove"] { color: #861932; }

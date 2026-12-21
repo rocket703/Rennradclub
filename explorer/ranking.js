@@ -13,7 +13,7 @@
             if (error) throw error;
             list.replaceChildren(...data.map(row => {
                 const item = document.createElement("li");
-                item.textContent = `${row.place}. ${row.nickname}${row.is_self ? " (du)" : ""} · ${row.points} Punkte · ${row.checkpoints} CP`;
+                item.textContent = `${row.place}. ${row.nickname}${row.is_self ? " (du)" : ""} · ${ExplorerChallenge.formatPoints.format(row.points)} Punkte · ${row.checkpoints} CP`;
                 return item;
             }));
             status.textContent = data.length ? "" : "Noch keine Einträge.";
@@ -30,6 +30,6 @@
         if (account) setTimeout(refresh, 0);
     });
     document.addEventListener("explorer-visit-saved", refresh);
-    document.addEventListener("explorer-checkpoint-removed", refresh);
+    document.addEventListener("explorer-checkpoint-changed", refresh);
     window.addEventListener("focus", refresh);
 })();

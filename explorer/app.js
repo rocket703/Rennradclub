@@ -1,5 +1,5 @@
 (() => {
-    const {retiredNames,distance,thumbnail,capturedOn} = ExplorerChallenge;
+    const {retiredNames,distance,thumbnail,capturedOn,score,formatPoints} = ExplorerChallenge;
     const firstCaptureDay = "2026-12-01";
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
@@ -15,13 +15,19 @@
     function render() {
         const cp = selected;
         const entry = saved.find(v => v.id === cp?.id);
-        const collected = new Set(saved.filter(v => v.capturedOn >= firstCaptureDay).map(v => v.id));
-        const active = checkpoints.filter(c => collected.has(c.id));
-        const points = active.reduce((sum,c)=>sum+c.points,0);
-        el("score").textContent = active.length+" von "+checkpoints.length+" Checkpoints · "+points+" Punkte";
+        const eligible = new Map(saved.filter(v => v.capturedOn >= firstCaptureDay).map(v => [v.id,v]));
+        const collected = new Map();
+        for (const checkpoint of checkpoints) {
+            const visit = eligible.get(checkpoint.id);
+            if (!visit) continue;
+            const points = score(checkpoint, visit.photoDistance);
+            if (points !== null) collected.set(checkpoint.id, points);
+        }
+        const points = [...collected.values()].reduce((sum,value) => sum + value,0);
+        el("score").textContent = collected.size+" von "+checkpoints.length+" Checkpoints · "+formatPoints.format(points)+" Punkte";
         el("bar").max = Math.max(1, checkpoints.length);
-        el("bar").value = active.length;
-        el("badges").textContent = active.length && active.length === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : active.length ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
+        el("bar").value = collected.size;
+        el("badges").textContent = collected.size && collected.size === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : collected.size ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
         const places = el("places");
         places.disabled = !checkpoints.length;
         places.replaceChildren(...checkpoints.map(c => {
@@ -33,7 +39,11 @@
         el("category").textContent = cp?.category ?? "";
         el("name").textContent = cp?.name ?? "";
         el("description").textContent = cp?.description ?? "";
-        el("facts").textContent = cp ? cp.points+" Punkte · "+cp.radius+" m Radius · "+(collected.has(cp.id)?"Gesammelt":entry?"Neues Foto nötig":"Noch offen") : "";
+        const possible = cp && score(cp,0);
+        const actual = cp && collected.get(cp.id);
+        el("facts").textContent = !cp ? "" : possible === null ? "Referenzstrecke fehlt · noch nicht wertbar"
+            : (actual === undefined ? "Bis zu "+formatPoints.format(possible) : formatPoints.format(actual))
+              +" Punkte · "+cp.radius+" m Radius · "+(collected.has(cp.id)?"Gesammelt":entry?"Neues Foto nötig":"Noch offen");
         el("checkpoint-photo").hidden = !entry;
         if (entry) {
             el("photo").src = entry.photo;
@@ -62,9 +72,9 @@
         try {
             const [catalog, diary] = await Promise.all([
                 account.client.from("explorer_checkpoints")
-                    .select("id,name,category,lat,lon,radius,description,points").eq("active", true).order("sort_order"),
+                    .select("id,name,category,lat,lon,radius,description,route_km,ascent_m").eq("active", true).order("sort_order"),
                 account.client.from("explorer_visits")
-                    .select("checkpoint_id,photo,collected_at,captured_on,explorer_checkpoints(name,active)").eq("user_id", account.userId)
+                    .select("checkpoint_id,photo,collected_at,captured_on,photo_distance_m,explorer_checkpoints(name,active)").eq("user_id", account.userId)
             ]);
             if (version !== loadVersion) return;
             if (catalog.error || diary.error) throw catalog.error || diary.error;
@@ -75,6 +85,7 @@
                 photo: row.photo,
                 time: Date.parse(row.collected_at),
                 capturedOn: row.captured_on,
+                photoDistance: row.photo_distance_m,
                 name: row.explorer_checkpoints?.name,
                 isArchived: row.explorer_checkpoints?.active === false
             }));
@@ -116,13 +127,16 @@
                 .filter(hit => hit.meters <= hit.cp.radius).sort((a,b) => a.meters-b.meters)[0];
             if (!match) throw Error("Das Foto liegt außerhalb aller Checkpoint-Radien.");
             const {cp} = match;
+            const photoDistance = Math.round(match.meters * 100) / 100;
+            const awarded = score(cp, photoDistance);
+            if (awarded === null) throw Error("Für "+cp.name+" ist noch keine Referenzstrecke hinterlegt. Der Checkpoint ist noch nicht wertbar.");
             if (account !== owner) return;
             const existing = saved.find(v => v.id === cp.id);
             if (existing?.capturedOn) throw Error(cp.name+" hast du bereits gesammelt.");
             const photo = await thumbnail(file);
             if (account !== owner) return;
             const visits = owner.client.from("explorer_visits");
-            const fields = {photo, captured_on: date};
+            const fields = {photo, captured_on: date, photo_distance_m: photoDistance};
             const {data, error} = existing
                 ? await visits.update(fields).eq("user_id", owner.userId).eq("checkpoint_id", cp.id)
                     .is("captured_on", null).select("checkpoint_id")
@@ -133,7 +147,7 @@
             if (account === owner) {
                 select(cp);
                 document.dispatchEvent(new Event("explorer-visit-saved"));
-                report(cp.name+" gesammelt! +"+cp.points+" Punkte.");
+                report(cp.name+" gesammelt! +"+formatPoints.format(awarded)+" Punkte.");
             }
         } catch (error) {
             report(error.name==="Error" ? error.message : "Das Foto konnte nicht gelesen oder gespeichert werden.");
@@ -197,7 +211,7 @@
     });
     document.addEventListener("rcm-consent-change",syncMap);
     document.addEventListener("explorer-checkpoint-added", event => refresh(event.detail));
-    document.addEventListener("explorer-checkpoint-removed", () => refresh());
+    document.addEventListener("explorer-checkpoint-changed", () => refresh());
     window.addEventListener("focus", () => refresh());
     render();
 })();

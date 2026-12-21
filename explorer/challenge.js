@@ -33,5 +33,13 @@ const ExplorerChallenge = (() => {
         return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
     }
 
-    return {retiredNames,distance,thumbnail,capturedOn};
+    function score(cp, photoDistance = null) {
+        if (cp.route_km == null || cp.ascent_m == null || cp.radius <= 0) return null;
+        if (photoDistance !== null && !(photoDistance >= 0 && photoDistance <= cp.radius)) return null;
+        const accuracy = photoDistance === null ? 0 : 30 * (1 - photoDistance / cp.radius) ** 2;
+        return Math.round((50 + 2 * cp.route_km + 0.2 * cp.ascent_m + accuracy) * 100 + 1e-8) / 100;
+    }
+
+    const formatPoints = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 2});
+    return {retiredNames,distance,thumbnail,capturedOn,score,formatPoints};
 })();
