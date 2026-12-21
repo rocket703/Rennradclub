@@ -17,7 +17,7 @@
     function render() {
         const cp = selected;
         const entry = saved.find(v => v.id === cp?.id);
-        const eligible = new Map(saved.filter(v => v.capturedOn >= firstCaptureDay).map(v => [v.id,v]));
+        const eligible = new Map(saved.filter(v => v.photo && v.capturedOn >= firstCaptureDay).map(v => [v.id,v]));
         const collected = new Map();
         for (const checkpoint of checkpoints) {
             const visit = eligible.get(checkpoint.id);
@@ -78,7 +78,7 @@
 
     async function deletePhoto(id, name) {
         const owner = account;
-        if (!owner || deletingPhoto || !window.confirm("Foto zu "+name+" löschen? Checkpoint und Punkte bleiben erhalten.")) return;
+        if (!owner || deletingPhoto || !window.confirm("Foto zu "+name+" löschen? Damit verlierst du auch den gesammelten Checkpoint und seine Punkte.")) return;
         const status = el("diary-action");
         deletingPhoto = true;
         status.textContent = "Foto wird gelöscht …";
@@ -87,9 +87,9 @@
             const {error} = await owner.client.rpc("explorer_delete_photo", {p_checkpoint_id: id});
             if (account !== owner) return;
             if (error) throw error;
-            const entry = saved.find(visit => visit.id === id);
-            if (entry) entry.photo = null;
-            status.textContent = "Foto gelöscht. Der Checkpoint und seine Punkte bleiben erhalten.";
+            saved = saved.filter(visit => visit.id !== id);
+            status.textContent = "Foto gelöscht. Der Checkpoint und seine Punkte wurden aus der Wertung entfernt.";
+            document.dispatchEvent(new Event("explorer-visit-changed"));
             await refresh();
         } catch (error) {
             if (account !== owner) return;
@@ -209,7 +209,7 @@
             if (awarded === null) throw Error("Das Foto liegt außerhalb des erlaubten Radius.");
             if (account !== owner) return;
             const existing = saved.find(v => v.id === cp.id);
-            if (existing?.capturedOn) throw Error(cp.name+" hast du bereits gesammelt.");
+            if (existing?.capturedOn && existing.photo) throw Error(cp.name+" hast du bereits gesammelt.");
             const photo = await thumbnail(file, format);
             if (account !== owner) return;
             report("Foto wird gespeichert …");
@@ -217,7 +217,7 @@
             const fields = {photo, captured_on: date, photo_distance_m: photoDistance};
             const {data, error} = existing
                 ? await visits.update(fields).eq("user_id", owner.userId).eq("checkpoint_id", cp.id)
-                    .is("captured_on", null).select("checkpoint_id")
+                    .is(existing.photo ? "captured_on" : "photo", null).select("checkpoint_id")
                 : await visits.insert({...fields, user_id: owner.userId, checkpoint_id: cp.id}).select("checkpoint_id");
             if (error?.code === "23505") throw Error("Diesen Checkpoint hast du bereits gesammelt.");
             if (error?.code === "PGRST204" || error?.code === "42703") {
@@ -231,7 +231,7 @@
             if (!data?.length) throw Error("Der Checkpoint wurde inzwischen gesammelt.");
             if (account === owner) {
                 select(cp);
-                document.dispatchEvent(new Event("explorer-visit-saved"));
+                document.dispatchEvent(new Event("explorer-visit-changed"));
                 report(cp.name+" gesammelt! +"+formatPoints.format(awarded)+" Punkte.");
             }
         } catch (error) {

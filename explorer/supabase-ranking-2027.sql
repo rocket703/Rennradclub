@@ -180,23 +180,22 @@ create policy "Create own Explorer visits" on public.explorer_visits
     with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
         and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
 
--- A legacy visit may be replaced once with a dated photo.
+-- Legacy visits without a date or with a previously deleted photo can be resubmitted.
 drop policy if exists "Replace undated Explorer photo" on public.explorer_visits;
 create policy "Replace undated Explorer photo" on public.explorer_visits
     for update to authenticated
-    using ((select auth.uid()) = user_id and captured_on is null)
+    using ((select auth.uid()) = user_id and (captured_on is null or photo is null))
     with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
         and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
 
--- Remove only the image, never the collected checkpoint or its score.
+-- The photo is the proof of the visit: removing it revokes the checkpoint and score.
 create or replace function public.explorer_delete_photo(p_checkpoint_id text)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-    update public.explorer_visits
-    set photo = null
+    delete from public.explorer_visits
     where user_id = (select auth.uid()) and checkpoint_id = p_checkpoint_id and photo is not null;
 $$;
 revoke execute on function public.explorer_delete_photo(text) from public, anon, authenticated;
@@ -253,7 +252,8 @@ as $$
                ), ''), 'Explorer ohne Namensangabe') as nickname,
                coalesce(sum(s.points), 0) as points, count(s.points) as checkpoints
         from auth.users u
-        left join public.explorer_visits v on v.user_id = u.id and v.captured_on >= date '2026-12-01'
+        left join public.explorer_visits v on v.user_id = u.id
+            and v.captured_on >= date '2026-12-01' and v.photo is not null
         left join public.explorer_checkpoints c on c.id = v.checkpoint_id and c.active
         cross join lateral (select public.explorer_score(public.explorer_estimated_km(c.lat, c.lon), v.photo_distance_m, c.radius) as points) s
         where (select auth.uid()) is not null and u.email_confirmed_at is not null

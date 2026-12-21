@@ -29,7 +29,7 @@
         status.textContent = account ? "Rangliste wird geladen …" : "";
         if (account) setTimeout(refresh, 0);
     });
-    document.addEventListener("explorer-visit-saved", refresh);
+    document.addEventListener("explorer-visit-changed", refresh);
     document.addEventListener("explorer-checkpoint-changed", refresh);
     window.addEventListener("focus", refresh);
 })();
