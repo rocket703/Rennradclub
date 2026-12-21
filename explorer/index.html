@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RCM Explorer Challenge · Radsportclub Magdeburg e.V.</title>
-<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=cloud-1">
+<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=checkpoint">
 </head>
 <body><div id="site-header"></div>
 <main class="explorer">
@@ -40,12 +40,26 @@
 <section class="panel" aria-labelledby="progress"><h2 id="progress">Dein Fortschritt</h2><p id="score"></p><progress id="bar" aria-label="Gesammelte Checkpoints"></progress><p id="badges"></p></section>
 <section class="panel" id="entdecken"><h2>Checkpoints entdecken</h2><p>Testparcours · Wähle einen Ort auf der Karte oder in der Liste. Fotopunkte und Radien werden bei Probefahrten überprüft.</p>
 <div class="grid"><div><div id="map" aria-label="Checkpoint-Karte" hidden></div><div id="gate"><p id="mapText">Die Karte lädt erst mit deiner OpenStreetMap-Freigabe.</p><button id="settings">Karteneinstellungen öffnen</button></div><div id="places" aria-label="Checkpoint-Auswahl"></div></div>
-<article id="detail"><small id="category"></small><h3 id="name"></h3><p id="description"></p><p id="facts"></p><figure><img id="photo" alt=""><figcaption id="caption"></figcaption></figure>
+<article id="detail"><small id="category"></small><h3 id="name"></h3><p id="facts"></p>
+<div class="checkpoint-task"><h4>Deine Fotoaufgabe</h4><p id="description"></p></div>
+<figure id="checkpoint-photo" hidden><img id="photo" alt=""><figcaption>Dein Checkpoint-Foto</figcaption></figure>
 <label for="proof"><b>Besuch mit Foto bestätigen</b></label><p>Wähle ein selbst aufgenommenes JPEG mit GPS-Daten. Der Browser prüft den Standort. Gespeichert wird nur eine verkleinerte Kopie ohne GPS-Metadaten.</p><input type="file" id="proof" accept="image/jpeg,.jpg,.jpeg" disabled><p role="status" id="feedback"></p></article></div></section>
 <section class="panel"><h2>Dein Fototagebuch</h2><p>Fotos und Checkpoints werden privat in deinem Konto gespeichert. Ältere Fotos aus der lokalen Vorschau werden nicht automatisch übernommen.</p><p id="diary-status" role="status"></p><button id="diary-retry" type="button" hidden>Erneut laden</button><div id="diary"></div></section>
-<section class="panel"><h2>Rangliste</h2><p>Demo mit fiktiven Teilnehmenden und deinem Punktestand. Ergebnisse werden noch nicht serverseitig geprüft.</p><ol id="ranking"></ol></section>
+<section class="panel" aria-labelledby="ranking-title">
+    <h2 id="ranking-title">Rangliste</h2>
+    <p>Pro Checkpoint gibt es 50 Punkte plus 1 Punkt je vollen Kilometer Luftlinie ab Sternbrücke, höchstens 25 Zusatzpunkte. Ab 25 km bleibt es bei 75 Punkten. Höhenmeter, Fahrstrecke und Tempo zählen nicht. Gleiche Punktzahlen teilen sich einen Platz.</p>
+    <p>Die Teilnahme ist freiwillig. Andere angemeldete Explorer sehen nur deinen gewählten Anzeigenamen, deine Punkte und die Anzahl deiner Checkpoints. Die Standortprüfung erfolgt im Browser.</p>
+    <form id="ranking-form" hidden>
+        <label for="ranking-name">Anzeigename</label>
+        <input id="ranking-name" required minlength="2" maxlength="24">
+        <button id="ranking-join" type="submit">An Rangliste teilnehmen</button>
+        <button id="ranking-leave" type="button" hidden>Aus Rangliste austragen</button>
+    </form>
+    <p id="ranking-status" role="status"></p>
+    <ul id="ranking"></ul>
+</section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-1"></script><script src="../consent.js?v=explorer-1"></script><script src="vendor/mini.umd.js"></script><script src="challenge.js?v=pilot-2027"></script><script src="app.js?v=pilot-2027"></script>
+<script src="../navigation.js?v=explorer-1"></script><script src="../consent.js?v=explorer-1"></script><script src="vendor/mini.umd.js"></script><script src="challenge.js?v=ranking-2027-30"></script><script src="app.js?v=checkpoint"></script><script src="ranking.js"></script>
 <script src="auth-config.js"></script><script src="auth.js?v=cloud-1"></script>
 </body></html>

@@ -38,3 +38,14 @@
 #account-submit { background: var(--ink); color: white; }
 #konto button:disabled { opacity: .65; cursor: wait; }
 #account-user { overflow-wrap: anywhere; }
+
+.checkpoint-task {
+    background: white;
+    border-left: 4px solid var(--ink);
+    border-radius: 8px;
+    margin: 16px 0;
+    padding: 14px 16px;
+}
+
+.checkpoint-task h4 { margin: 0; }
+.checkpoint-task p { margin: 4px 0 0; }

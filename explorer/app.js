@@ -33,9 +33,14 @@
         el("name").textContent = cp.name;
         el("description").textContent = cp.description;
         el("facts").textContent = cp.points+" Punkte · "+cp.radius+" m Radius · "+(entry?"Gesammelt":"Noch offen");
-        el("photo").src = entry?.photo || "../img/gruppe.jpg";
-        el("photo").alt = entry ? "Dein Foto: "+cp.name : "Gruppenfoto des Radsportclubs";
-        el("caption").textContent = entry ? "Dein Checkpoint-Foto" : "Symbolbild aus dem Verein · Hier erscheint dein Foto.";
+        el("checkpoint-photo").hidden = !entry;
+        if (entry) {
+            el("photo").src = entry.photo;
+            el("photo").alt = "Dein Foto: "+cp.name;
+        } else {
+            el("photo").removeAttribute("src");
+            el("photo").alt = "";
+        }
         el("proof").disabled = !!entry || busy || !storageOK;
         el("diary").replaceChildren(...saved.slice().sort((a,b)=>b.time-a.time).map(v=>{
             const figure = node("figure","");
@@ -48,8 +53,6 @@
             return figure;
         }));
         if (storageOK && !saved.length) el("diary").textContent = "Noch keine Fotos gesammelt.";
-        const rows = [["Elberadlerin",55],["Speichenfuchs",20],["Du",points]];
-        el("ranking").replaceChildren(...rows.sort((a,b)=>b[1]-a[1]).map(([name,n])=>node("li",name+" · "+n+" Punkte")));
     }
     async function refresh() {
         if (!account) return;
@@ -96,6 +99,7 @@
             });
             if (error?.code === "23505") throw Error("Diesen Checkpoint hast du bereits gesammelt.");
             if (error) throw Error("Das Foto konnte nicht in deinem Konto gespeichert werden. Bitte versuche es erneut.");
+            if (account === owner) document.dispatchEvent(new Event("explorer-visit-saved"));
             report("Checkpoint gesammelt! Dein Foto ist im Tagebuch.");
         } catch (error) {
             report(error.name==="Error" ? error.message : "Das Foto konnte nicht gelesen oder gespeichert werden.");
