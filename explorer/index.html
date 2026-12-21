@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RCM Explorer Challenge · Radsportclub Magdeburg e.V.</title>
 <meta name="description" content="Entdecke mit dem Fahrrad neue Orte rund um Magdeburg. Besuche die Ziele der RCM Explorer Challenge 2027 und sammle sie mit einem Foto.">
-<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=explorer-einstieg">
+<link rel="icon" href="../img/favicon/favicon.ico"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../navigation.css"><link rel="stylesheet" href="explorer.css?v=ortsvorschlaege">
 </head>
 <body><div id="site-header"></div>
 <main class="explorer">
@@ -95,6 +95,12 @@
         </fieldset>
     </form>
     <p id="admin-status" role="status"></p>
+    <details class="checkpoint-suggestions">
+        <summary>Vorschläge prüfen</summary>
+        <p>Wenn du einen Vorschlag annimmst, kannst du den Ort oben als Checkpoint anlegen. Er wird nicht automatisch veröffentlicht.</p>
+        <p id="suggestion-review-status" role="status"></p>
+        <div id="suggestion-review-list"></div>
+    </details>
 </section>
 <section class="panel upload-panel" id="foto-upload" aria-labelledby="upload-title">
     <div>
@@ -114,6 +120,23 @@
 <div class="checkpoint-task"><h4>Deine Fotoaufgabe</h4><p id="description"></p></div>
 <figure id="checkpoint-photo" hidden><img id="photo" alt=""><figcaption>Dein Checkpoint-Foto</figcaption></figure>
 </article></div></section>
+<details class="panel checkpoint-suggestions" id="ort-vorschlagen">
+    <summary>Neuen Checkpoint vorschlagen</summary>
+    <p>Kennst du ein schönes Ziel für eine Radtour? Schick uns deinen Vorschlag. Das Explorer-Team entscheidet, ob der Ort in den Parcours kommt.</p>
+    <form id="suggestion-form" method="post">
+        <fieldset id="suggestion-fields" disabled>
+            <label for="suggestion-place">Name des Orts</label>
+            <input id="suggestion-place" name="place_name" maxlength="100" required>
+            <label for="suggestion-location">Wo ist der Ort?</label>
+            <input id="suggestion-location" name="location_hint" maxlength="300" placeholder="Adresse, Koordinaten oder Kartenlink" required>
+            <label for="suggestion-reason">Warum lohnt sich der Besuch?</label>
+            <textarea id="suggestion-reason" name="reason" maxlength="600" rows="3" required></textarea>
+            <button type="submit">Vorschlag senden</button>
+        </fieldset>
+    </form>
+    <p id="suggestion-status" role="status"></p>
+    <div id="suggestion-list"></div>
+</details>
 <section class="panel" id="fototagebuch"><h2>Dein Fototagebuch</h2><p>Hier siehst nur du die Fotos deiner besuchten Ziele.</p><p id="diary-status" role="status"></p><button id="diary-retry" type="button" hidden>Erneut laden</button><p id="diary-action" role="status" tabindex="-1"></p><div id="diary"></div></section>
 <section class="panel" id="rangliste" aria-labelledby="ranking-title">
     <h2 id="ranking-title">Rangliste</h2>
@@ -129,6 +152,6 @@
 </section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-2"></script><script src="vendor/full.umd.js"></script><script src="challenge.js?v=fotoformate"></script><script src="app.js?v=checkpoint-loeschen"></script><script src="ranking.js?v=checkpoint-loeschen"></script><script src="admin.js?v=distanzkarte"></script>
+<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-2"></script><script src="vendor/full.umd.js"></script><script src="challenge.js?v=fotoformate"></script><script src="app.js?v=checkpoint-loeschen"></script><script src="ranking.js?v=checkpoint-loeschen"></script><script src="admin.js?v=ortsvorschlaege"></script><script src="suggestions.js"></script>
 <script src="auth-config.js"></script><script src="auth.js?v=explorer-einstieg"></script>
 </body></html>

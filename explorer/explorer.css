@@ -119,7 +119,7 @@
 }
 
 #admin-link { display: inline-block; margin-inline-start: .65rem; }
-#admin-fields, #admin-remove-fields {
+#admin-fields, #admin-remove-fields, #suggestion-fields {
     display: grid;
     gap: .55rem;
     max-width: 36rem;
@@ -127,7 +127,7 @@
     padding: 0;
     border: 0;
 }
-#admin-fields :is(input, textarea), #admin-remove-fields :is(input, select) {
+#admin-fields :is(input, textarea), #admin-remove-fields :is(input, select), #suggestion-fields :is(input, textarea) {
     width: 100%;
     min-height: 44px;
     padding: .6rem .75rem;
@@ -145,3 +145,10 @@
 #admin-remove-fields legend { font-weight: 700; margin-bottom: 8px; }
 #admin-remove-fields button { justify-self: start; }
 #admin-remove-fields button[value="remove"] { color: #861932; }
+
+.checkpoint-suggestions { margin-top: 18px; }
+.checkpoint-suggestions summary { cursor: pointer; font-weight: 750; }
+#suggestion-fields button { justify-self: start; background: var(--ink); color: #fff; margin-top: 5px; }
+#suggestion-list ul { padding-left: 1.25rem; }
+.checkpoint-suggestion { border-top: 1px solid #d5e0ec; padding-block: 12px; overflow-wrap: anywhere; }
+.checkpoint-suggestion h3, #suggestion-list h3 { font-size: 1.05rem; }

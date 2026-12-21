@@ -24,6 +24,53 @@ $$;
 revoke execute on function public.explorer_is_admin() from public, anon, authenticated;
 grant execute on function public.explorer_is_admin() to authenticated;
 
+-- Suggestions are private and separate from the published checkpoint catalog.
+create table if not exists public.explorer_suggestions (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    place_name text not null check (char_length(btrim(place_name)) between 1 and 100),
+    location_hint text not null check (char_length(btrim(location_hint)) between 1 and 300),
+    reason text not null check (char_length(btrim(reason)) between 1 and 600),
+    status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+    submitted_at timestamptz not null default now()
+);
+
+alter table public.explorer_suggestions enable row level security;
+revoke all on public.explorer_suggestions from public, anon, authenticated;
+grant select on public.explorer_suggestions to authenticated;
+grant insert (place_name, location_hint, reason) on public.explorer_suggestions to authenticated;
+
+drop policy if exists "Read own suggestions or review as Explorer admin" on public.explorer_suggestions;
+create policy "Read own suggestions or review as Explorer admin" on public.explorer_suggestions
+    for select to authenticated using ((select auth.uid()) = user_id or (select public.explorer_is_admin()));
+
+drop policy if exists "Submit own Explorer suggestion" on public.explorer_suggestions;
+create policy "Submit own Explorer suggestion" on public.explorer_suggestions
+    for insert to authenticated with check ((select auth.uid()) = user_id and status = 'pending');
+
+create or replace function public.explorer_decide_suggestion(p_suggestion_id uuid, p_accept boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.explorer_is_admin() then
+        raise insufficient_privilege using message = 'Explorer administrator required';
+    end if;
+    if p_accept is null then
+        return false;
+    end if;
+
+    update public.explorer_suggestions
+    set status = case when p_accept then 'accepted' else 'declined' end
+    where id = p_suggestion_id and status = 'pending';
+    return found;
+end;
+$$;
+revoke execute on function public.explorer_decide_suggestion(uuid, boolean) from public, anon, authenticated;
+grant execute on function public.explorer_decide_suggestion(uuid, boolean) to authenticated;
+
 create table if not exists public.explorer_checkpoints (
     id text primary key default gen_random_uuid()::text,
     sort_order bigint generated always as identity,

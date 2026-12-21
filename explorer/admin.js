@@ -37,6 +37,7 @@
                 const {data, error} = await owner.client.rpc("explorer_is_admin");
                 if (account !== owner || error || data !== true) return;
                 panel.hidden = link.hidden = fields.disabled = false;
+                document.dispatchEvent(new CustomEvent("explorer-admin-ready", {detail: owner}));
                 await refreshExisting(owner);
             } catch {
                 // Keep the form hidden if the role cannot be verified.
