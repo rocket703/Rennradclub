@@ -35,4 +35,7 @@
     <loc>https://radsportclub-magdeburg.de/Datenschutz/</loc>
     <priority>0.30</priority>
   </url>
+  <url>
+    <loc>https://radsportclub-magdeburg.de/explorer/</loc>
+  </url>
 </urlset>

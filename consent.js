@@ -72,6 +72,7 @@
             window.klaro?.show?.();
         },
         osmAllowed,
+        loadLeaflet,
         campaiAllowed() {
             return !visible || campaiConsent;
         },
@@ -195,7 +196,7 @@
                 },
                 osm: {
                     title: "OpenStreetMap",
-                    description: "Kartenkacheln und die Bibliothek Leaflet für die Fotomap. Dabei wird deine IP-Adresse an OpenStreetMap und unpkg übermittelt."
+                    description: "Interaktive Karten für Fotomap und Explorer Challenge. Dabei wird deine IP-Adresse an OpenStreetMap und unpkg übermittelt."
                 }
             }
         },
