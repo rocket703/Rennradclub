@@ -1,5 +1,5 @@
 (() => {
-    const {checkpoints,distance,thumbnail} = ExplorerChallenge;
+    const {checkpoints,retiredNames,distance,thumbnail} = ExplorerChallenge;
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
     let selected = checkpoints[0], saved = [], busy = false, storageOK = false, map;
@@ -15,11 +15,12 @@
     function render() {
         const cp = selected;
         const entry = saved.find(v => v.id === cp.id);
-        const points = checkpoints.filter(c => saved.some(v => v.id === c.id)).reduce((sum,c)=>sum+c.points,0);
-        el("score").textContent = saved.length+" von "+checkpoints.length+" Checkpoints · "+points+" Punkte";
+        const collected = checkpoints.filter(c => saved.some(v => v.id === c.id));
+        const points = collected.reduce((sum,c)=>sum+c.points,0);
+        el("score").textContent = collected.length+" von "+checkpoints.length+" Checkpoints · "+points+" Punkte";
         el("bar").max = checkpoints.length;
-        el("bar").value = saved.length;
-        el("badges").textContent = saved.length === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : saved.length ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
+        el("bar").value = collected.length;
+        el("badges").textContent = collected.length === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : collected.length ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
         el("places").replaceChildren(...checkpoints.map(c => {
             const collected = saved.some(v=>v.id===c.id);
             const button = node("button",(collected?"✓ ":"")+c.name);
@@ -40,9 +41,10 @@
             const figure = node("figure","");
             const image = new Image();
             image.src = v.photo;
-            const name = checkpoints.find(c=>c.id===v.id)?.name || v.id;
+            const name = checkpoints.find(c=>c.id===v.id)?.name || retiredNames[v.id] || v.id;
             image.alt = "Dein Foto: "+name;
-            figure.append(image,node("figcaption",name+" · "+new Date(v.time).toLocaleDateString("de-DE")));
+            const label = retiredNames[v.id] ? name+" (Vorschau)" : name;
+            figure.append(image,node("figcaption",label+" · "+new Date(v.time).toLocaleDateString("de-DE")));
             return figure;
         }));
         if (storageOK && !saved.length) el("diary").textContent = "Noch keine Fotos gesammelt.";
