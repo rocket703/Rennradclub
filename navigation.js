@@ -28,20 +28,19 @@
             <nav class="main-nav" id="main-nav" aria-label="Hauptnavigation">
                 <ul>
                     <li><a href="index.html#aktuelles">Aktuelles</a></li>
-                    <li><a href="index.html#events">Termine</a></li>
                     <li class="has-submenu">
                         <a href="index.html#events" class="nav-parent" aria-haspopup="true">
-                            <span>Veranstaltungen</span>
+                            <span>Termine &amp; Events</span>
                             <span class="nav-chevron" aria-hidden="true"></span>
                         </a>
                         <ul class="submenu">
+                            <li><a href="index.html#events">Alle Termine</a></li>
                             <li><a href="training/index.html">Funktionelles Training</a></li>
                             <li><a href="alleycat/index.html">Alley Cat 2027</a></li>
                             <li><a href="umfrage/index.html">Bikepacking-Umfrage 2027</a></li>
                         </ul>
                     </li>
                     <li><a href="rideweather/index.html">RideWeather</a></li>
-                    <li><a href="Sponsoren/index.html">Partner</a></li>
                     <li class="has-submenu">
                         <a href="index.html#about" class="nav-parent" aria-haspopup="true">
                             <span>Über uns</span>
@@ -51,6 +50,7 @@
                             <li><a href="index.html#about">Unsere Philosophie</a></li>
                             <li><a href="ueber-uns/geschichte.html">Vereinsgeschichte</a></li>
                             <li><a href="ueber-uns/dokumente.html">Dokumente</a></li>
+                            <li><a href="Sponsoren/index.html">Partner</a></li>
                         </ul>
                     </li>
                     <li><a href="index.html#contact">Kontakt</a></li>
