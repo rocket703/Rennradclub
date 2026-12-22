@@ -72,13 +72,25 @@
     <p>Wähle einen öffentlich erreichbaren Fotopunkt. Der Checkpoint erscheint nach dem Speichern auf der Karte; die Punkte werden automatisch berechnet.</p>
     <form id="admin-form">
         <fieldset id="admin-fields" disabled>
+            <label for="admin-type">Checkpoint-Typ</label>
+            <select id="admin-type">
+                <option value="single">Einzel-Checkpoint</option>
+                <option value="collection">Sammel-Checkpoint · mehrere Pflichtorte</option>
+            </select>
             <label for="admin-name">Name</label>
             <input id="admin-name" name="name" required maxlength="100">
             <label for="admin-category">Ort und Kategorie</label>
             <input id="admin-category" name="category" required maxlength="80" placeholder="z. B. Magdeburg · Aussicht">
+            <div id="admin-stops-panel" hidden>
+                <label for="admin-stops">Pflichtorte · mindestens zwei, je einer pro Zeile</label>
+                <textarea id="admin-stops" rows="5" disabled required placeholder="Ortsschild Nord | 52.125, 11.63&#10;Ortsschild Süd | 52.105, 11.62"></textarea>
+                <small>Name | Breitengrad, Längengrad. Radius und Fotoaufgabe gelten für jeden Ort. Erst alle Fotos zusammen zählen als ein Checkpoint.</small>
+            </div>
+            <div id="admin-single">
             <label for="admin-coordinates">Koordinaten (Breitengrad, Längengrad)</label>
             <input id="admin-coordinates" name="coordinates" required placeholder="52.11629, 11.63188" aria-describedby="admin-coordinates-hint">
             <small id="admin-coordinates-hint">Kopiere den Punkt aus einer Karte als Dezimalgrad mit Punkt.</small>
+            </div>
             <label for="admin-radius">Fotoradius in Metern</label>
             <input id="admin-radius" name="radius" type="number" min="10" max="2000" step="1" value="50" required>
             <label for="admin-description">Fotoaufgabe</label>
@@ -116,7 +128,7 @@
 <section class="panel" id="entdecken"><h2>Checkpoints entdecken</h2>
 <p id="catalog-status" role="status" hidden></p><button id="catalog-retry" type="button" hidden>Checkpoints erneut laden</button>
 <div class="grid"><div><div class="checkpoint-picker"><label for="places">Checkpoint auswählen</label><select id="places" disabled><option>Checkpoints werden geladen …</option></select></div><div id="map" aria-label="Checkpoint-Karte" hidden></div><p id="map-status" role="status" hidden></p><div id="gate"><p id="mapText">Für die Karte kannst du OpenStreetMap erlauben. Die Liste funktioniert auch ohne Karte.</p><button id="settings">Karteneinstellungen öffnen</button></div></div>
-<article id="detail"><small id="category"></small><h3 id="name"></h3><p id="facts"></p>
+<article id="detail"><small id="category"></small><h3 id="name"></h3><p id="facts"></p><div id="collection-progress" hidden></div>
 <div class="checkpoint-task"><h4>Deine Fotoaufgabe</h4><p id="description"></p></div>
 <figure id="checkpoint-photo" hidden><img id="photo" alt=""><figcaption>Dein Checkpoint-Foto</figcaption></figure>
 </article></div></section>
@@ -142,6 +154,7 @@
     <h2 id="ranking-title">Rangliste</h2>
     <details class="scoring-rules">
         <summary>Wie werden die Punkte berechnet?</summary>
+        <p>Für einen Sammel-Checkpoint brauchst du pro Pflichtort ein eigenes GPS-Foto. Die Reihenfolge ist egal. Erst wenn alle Nachweise vorliegen, erhältst du den Durchschnitt der Ortspunkte als einen Checkpoint.</p>
         <p><strong>Punkte = 50 + 2 × geschätzte Streckenkilometer + Fotobonus.</strong></p>
         <p>Die Strecke schätzen wir für alle Ziele gleich: Luftlinie ab Sternbrücke plus 25 % für Umwege. Deine gefahrene Strecke und Höhenmeter zählen nicht.</p>
         <p>Der Fotobonus beträgt <strong>30 × (1 − Fotoabstand ÷ Radius)²</strong>. Das sind 30 Punkte direkt am Ziel, 7,5 Punkte auf halbem Weg zum Rand und 0 Punkte am Rand. Außerhalb des Radius zählt das Foto nicht. Der Standardradius beträgt 50 m.</p>
@@ -152,6 +165,6 @@
 </section>
 </div>
 </main><footer class="main-footer"><div class="footer-wrap"><div class="footer-links"><a href="../Impressum/">Impressum</a> <span class="pipe">|</span> <a href="../Datenschutz/">Datenschutz</a></div><div class="footer-credit">design by <a href="https://r3webdesign.de/projekte/radsportclub-magdeburg/">r³webdesign</a></div></div></footer>
-<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-2"></script><script src="vendor/full.umd.js"></script><script src="challenge.js?v=fotoformate"></script><script src="app.js?v=checkpoint-loeschen"></script><script src="ranking.js?v=checkpoint-loeschen"></script><script src="admin.js?v=ortsvorschlaege"></script><script src="suggestions.js"></script>
+<script src="../navigation.js?v=explorer-info"></script><script src="../consent.js?v=rcm-2"></script><script src="vendor/full.umd.js"></script><script src="challenge.js?v=fotoformate"></script><script src="app.js?v=sammel-1"></script><script src="ranking.js?v=checkpoint-loeschen"></script><script src="admin.js?v=sammel-1"></script><script src="suggestions.js"></script>
 <script src="auth-config.js"></script><script src="auth.js?v=explorer-einstieg"></script>
 </body></html>

@@ -90,6 +90,38 @@ create table if not exists public.explorer_checkpoints (
         ))))::integer)
     ) stored
 );
+alter table public.explorer_checkpoints
+    add column if not exists collection_id uuid,
+    add column if not exists collection_name text;
+
+-- Only this admin RPC can set collection membership. Publish all stops atomically.
+create or replace function public.explorer_add_collection(
+    p_name text, p_category text, p_description text, p_radius integer, p_stops jsonb
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+    collection uuid := gen_random_uuid();
+begin
+    if not public.explorer_is_admin() then
+        raise insufficient_privilege using message = 'Explorer administrator required';
+    end if;
+    if p_name is null or char_length(btrim(p_name)) not between 1 and 100
+       or p_stops is null or jsonb_array_length(p_stops) < 2
+       or (select count(distinct (s.lat,s.lon)) from jsonb_to_recordset(p_stops)
+           as s(lat double precision, lon double precision)) <> jsonb_array_length(p_stops) then
+        raise exception 'Invalid collection or duplicate coordinates';
+    end if;
+    insert into public.explorer_checkpoints
+        (collection_id, collection_name, name, category, description, radius, lat, lon)
+    select collection, btrim(p_name), btrim(s.name), p_category, p_description, p_radius, s.lat, s.lon
+    from jsonb_to_recordset(p_stops) as s(name text, lat double precision, lon double precision);
+    return collection;
+end;
+$$;
+revoke execute on function public.explorer_add_collection(text,text,text,integer,jsonb) from public, anon;
+grant execute on function public.explorer_add_collection(text,text,text,integer,jsonb) to authenticated;
+
 alter table public.explorer_checkpoints enable row level security;
 revoke all on public.explorer_checkpoints from public, anon, authenticated;
 grant select on public.explorer_checkpoints to authenticated;
@@ -172,7 +204,9 @@ begin
 
     update public.explorer_checkpoints
     set active = false
-    where id = p_checkpoint_id and active;
+    where active and (id = p_checkpoint_id or collection_id = (
+        select c.collection_id from public.explorer_checkpoints c where c.id = p_checkpoint_id
+    ));
     return found;
 end;
 $$;
@@ -291,7 +325,20 @@ stable
 security definer
 set search_path = ''
 as $$
-    with totals as (
+    with targets as (
+        select c.*, coalesce(c.collection_id::text, c.id) as target_id,
+               count(*) over (partition by coalesce(c.collection_id::text, c.id)) as required_count
+        from public.explorer_checkpoints c where c.active
+    ), completed as (
+        select v.user_id, c.target_id, round(avg(s.points), 2) as points
+        from public.explorer_visits v
+        join targets c on c.id = v.checkpoint_id
+        cross join lateral (select public.explorer_score(public.explorer_estimated_km(c.lat, c.lon),
+            v.photo_distance_m, c.radius) as points) s
+        where v.captured_on >= date '2026-12-01' and v.photo is not null
+        group by v.user_id, c.target_id
+        having count(s.points) = max(c.required_count)
+    ), totals as (
         select u.id as user_id,
                coalesce(nullif(concat_ws(' ',
                    nullif(btrim(u.raw_user_meta_data->>'first_name'), ''),
@@ -299,10 +346,7 @@ as $$
                ), ''), 'Explorer ohne Namensangabe') as nickname,
                coalesce(sum(s.points), 0) as points, count(s.points) as checkpoints
         from auth.users u
-        left join public.explorer_visits v on v.user_id = u.id
-            and v.captured_on >= date '2026-12-01' and v.photo is not null
-        left join public.explorer_checkpoints c on c.id = v.checkpoint_id and c.active
-        cross join lateral (select public.explorer_score(public.explorer_estimated_km(c.lat, c.lon), v.photo_distance_m, c.radius) as points) s
+        left join completed s on s.user_id = u.id
         where (select auth.uid()) is not null and u.email_confirmed_at is not null
         group by u.id, u.raw_user_meta_data
     )

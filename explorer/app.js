@@ -14,39 +14,70 @@
         render();
         if (map) { map.panTo([cp.lat,cp.lon]); markers.get(cp.id)?.openTooltip(); }
     }
+    const targetId = cp => cp.collection_id || cp.id;
+    const labelFor = cp => cp.collection_name ? cp.collection_name+" · "+cp.name : cp.name;
+    const average = values => Math.round(values.reduce((sum,n) => sum + Math.round(n*100),0)/values.length)/100;
+    function progress(visits) {
+        const eligible = new Map(visits.filter(v => v.photo && v.capturedOn >= firstCaptureDay).map(v => [v.id,v]));
+        const groups = new Map(), collected = new Map(), proven = new Map();
+        for (const cp of checkpoints) {
+            const id = targetId(cp);
+            if (!groups.has(id)) groups.set(id, []);
+            groups.get(id).push(cp);
+            const visit = eligible.get(cp.id);
+            if (!visit) continue;
+            const points = score(cp, visit.photoDistance);
+            if (points !== null) proven.set(cp.id, points);
+        }
+        for (const [id, stops] of groups) {
+            if (stops.every(s => proven.has(s.id))) collected.set(id, average(stops.map(s => proven.get(s.id))));
+        }
+        return {groups, collected, proven};
+    }
     function render() {
         const cp = selected;
         const entry = saved.find(v => v.id === cp?.id);
-        const eligible = new Map(saved.filter(v => v.photo && v.capturedOn >= firstCaptureDay).map(v => [v.id,v]));
-        const collected = new Map();
-        for (const checkpoint of checkpoints) {
-            const visit = eligible.get(checkpoint.id);
-            if (!visit) continue;
-            const points = score(checkpoint, visit.photoDistance);
-            if (points !== null) collected.set(checkpoint.id, points);
-        }
+        const {groups, collected, proven} = progress(saved);
         const points = [...collected.values()].reduce((sum,value) => sum + value,0);
-        el("score").textContent = collected.size+" von "+checkpoints.length+" Checkpoints · "+formatPoints.format(points)+" Punkte";
-        el("bar").max = Math.max(1, checkpoints.length);
+        el("score").textContent = collected.size+" von "+groups.size+" Checkpoints · "+formatPoints.format(points)+" Punkte";
+        el("bar").max = Math.max(1, groups.size);
         el("bar").value = collected.size;
-        el("badges").textContent = collected.size && collected.size === checkpoints.length ? "Abzeichen: Erste Spur · Parcours komplett" : collected.size ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
+        el("badges").textContent = collected.size && collected.size === groups.size ? "Abzeichen: Erste Spur · Parcours komplett" : collected.size ? "Abzeichen: Erste Spur" : "Dein erster Checkpoint bringt dir das Abzeichen „Erste Spur“.";
         const places = el("places");
         places.disabled = !checkpoints.length;
         const options = checkpoints.map(c => {
-            const earned = collected.has(c.id);
+            const earned = proven.has(c.id);
             markers.get(c.id)?.setStyle({fillColor:earned?"#148354":"#164782",radius:c.id===cp?.id?11:8});
-            return new Option((earned?"✓ ":"")+c.name, c.id, false, c.id === cp?.id);
+            return new Option((earned?"✓ ":"")+labelFor(c), c.id, false, c.id === cp?.id);
         });
         places.replaceChildren(...(options.length ? options : [new Option("Keine Checkpoints verfügbar", "")]));
         el("detail").hidden = !cp;
         el("category").textContent = cp?.category ?? "";
         el("name").textContent = cp?.name ?? "";
         el("description").textContent = cp?.description ?? "";
-        const possible = cp && score(cp,0);
-        const actual = cp && collected.get(cp.id);
+        const stops = cp && groups.get(targetId(cp));
+        const possible = cp && average(stops.map(s => score(s,0)));
+        const actual = cp && collected.get(targetId(cp));
+        const panel = el("collection-progress");
+        panel.hidden = !cp?.collection_id;
+        if (!panel.hidden) {
+            const count = stops.filter(s => proven.has(s.id)).length;
+            const list = node("ul","");
+            for (const stop of stops) {
+                const item = node("li","");
+                const button = node("button",(proven.has(stop.id) ? "✓ " : "Offen · ")+stop.name);
+                button.type = "button";
+                button.disabled = stop.id === cp.id;
+                button.onclick = () => select(stop);
+                item.append(button);
+                list.append(item);
+            }
+            panel.replaceChildren(node("strong",cp.collection_name+" · "+count+" von "+stops.length+" Orten"),
+                node("p",actual === undefined ? "Je Ort ein GPS-Foto. Punkte gibt es erst für die vollständige Sammlung." : "Sammlung komplett!"), list);
+        }
         el("facts").textContent = !cp ? "" : possible === null ? "Referenzstrecke fehlt · noch nicht wertbar"
             : (actual === undefined ? "Bis zu "+formatPoints.format(possible) : formatPoints.format(actual))
-              +" Punkte · "+cp.radius+" m Radius · "+(collected.has(cp.id)?"Gesammelt":entry?"Neues Foto nötig":"Noch offen");
+              +" Punkte · "+cp.radius+" m Radius · "+(proven.has(cp.id)?(cp.collection_id?"Ort nachgewiesen":"Gesammelt"):entry?"Neues Foto nötig":"Noch offen");
         el("checkpoint-photo").hidden = !entry?.photo;
         if (entry?.photo) {
             el("photo").src = entry.photo;
@@ -115,7 +146,7 @@
         let next;
         try {
             const {data, error} = await owner.client.from("explorer_checkpoints")
-                .select("id,name,category,lat,lon,radius,description").eq("active", true).order("sort_order");
+                .select("*").eq("active", true).order("sort_order");
             if (version !== loadVersion) return;
             if (error) throw error;
             next = data;
@@ -140,10 +171,10 @@
             el("catalog-retry").hidden = false;
         }
         checkpoints = next;
-        selected = checkpoints.find(cp => cp.id === (preferredId ?? selected?.id)) ?? checkpoints[0];
+        selected = checkpoints.find(cp => (preferredId && cp.collection_id === preferredId) || cp.id === (preferredId ?? selected?.id)) ?? checkpoints[0];
         render();
         await syncMap();
-        if (version === loadVersion && preferredId && selected?.id === preferredId) select(selected);
+        if (version === loadVersion && preferredId && (selected?.id === preferredId || selected?.collection_id === preferredId)) select(selected);
     }
 
     async function loadDiary(owner, version) {
@@ -232,7 +263,10 @@
             if (account === owner) {
                 select(cp);
                 document.dispatchEvent(new Event("explorer-visit-changed"));
-                report(cp.name+" gesammelt! +"+formatPoints.format(awarded)+" Punkte.");
+                const result = progress([...saved, {id:cp.id, photo, capturedOn:date, photoDistance}]);
+                const total = result.collected.get(targetId(cp));
+                report(total === undefined ? cp.name+" nachgewiesen. Die Sammlung ist noch offen."
+                    : (cp.collection_name || cp.name)+" gesammelt! +"+formatPoints.format(total)+" Punkte.");
             }
         } catch (error) {
             report(error.name==="Error" ? error.message : "Das Foto konnte nicht gelesen oder gespeichert werden.");
@@ -284,7 +318,7 @@
                 }
             }
             checkpoints.filter(cp => !markers.has(cp.id)).forEach(cp=>{
-                const title = node("span",cp.name);
+                const title = node("span",labelFor(cp));
                 const marker = leaflet.circleMarker([cp.lat,cp.lon],{color:"#fff",weight:3,fillOpacity:1}).addTo(map).bindTooltip(title);
                 marker.on("click",()=>select(checkpoints.find(current => current.id === cp.id) ?? cp));
                 markers.set(cp.id,marker);
