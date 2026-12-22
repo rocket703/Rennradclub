@@ -1,5 +1,5 @@
 (() => {
-    const {retiredNames,distance,photoFormat,readPhotoMetadata,thumbnail,capturedOn,score,formatPoints} = ExplorerChallenge;
+    const {retiredNames,distance,photoFormat,readPhotoMetadata,thumbnail,capturedAt,score,formatPoints} = ExplorerChallenge;
     const firstCaptureDay = "2026-12-01";
     const el = id => document.getElementById(id);
     const node = (tag,text) => Object.assign(document.createElement(tag),{textContent:text});
@@ -77,7 +77,9 @@
         }
         el("facts").textContent = !cp ? "" : possible === null ? "Referenzstrecke fehlt · noch nicht wertbar"
             : (actual === undefined ? "Bis zu "+formatPoints.format(possible) : formatPoints.format(actual))
-              +" Punkte · "+cp.radius+" m Radius · "+(proven.has(cp.id)?(cp.collection_id?"Ort nachgewiesen":"Gesammelt"):entry?"Neues Foto nötig":"Noch offen");
+              +" Punkte · "+cp.radius+" m Radius"
+              +(cp.checkpoint_type === "time_window" ? " · täglich "+cp.window_start.slice(0,5)+"–"+cp.window_end.slice(0,5) : "")
+              +" · "+(proven.has(cp.id)?(cp.collection_id?"Ort nachgewiesen":"Gesammelt"):entry?"Neues Foto nötig":"Noch offen");
         el("checkpoint-photo").hidden = !entry?.photo;
         if (entry?.photo) {
             el("photo").src = entry.photo;
@@ -228,12 +230,21 @@
             const {latitude, longitude} = metadata ?? {};
             if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude)>90 || Math.abs(longitude)>180)
                 throw Error("Keine gültigen GPS-Daten gefunden. Nutze das Originalfoto mit aktivierter Standortaufzeichnung.");
-            const date = capturedOn(metadata?.DateTimeOriginal);
-            if (!date) throw Error("Kein gültiges Aufnahmedatum gefunden. Bitte nutze das Originalfoto.");
-            if (date < firstCaptureDay) throw Error("Das Foto ist zu alt. Gewertet werden Aufnahmen ab dem 01.12.2026.");
-            const match = checkpoints.map(cp => ({cp, meters:distance(latitude,longitude,cp)}))
-                .filter(hit => hit.meters <= hit.cp.radius).sort((a,b) => a.meters-b.meters)[0];
-            if (!match) throw Error("Das Foto liegt außerhalb aller Checkpoint-Radien.");
+            const captured = capturedAt(metadata?.DateTimeOriginal);
+            if (!captured) throw Error("Keine gültige Original-Aufnahmezeit gefunden. Bitte nutze das Originalfoto.");
+            if (captured.date < firstCaptureDay) throw Error("Das Foto ist zu alt. Gewertet werden Aufnahmen ab dem 01.12.2026.");
+            const nearby = checkpoints.map(cp => ({cp, meters:distance(latitude,longitude,cp)}))
+                .filter(hit => hit.meters <= hit.cp.radius).sort((a,b) => a.meters-b.meters);
+            if (!nearby.length) throw Error("Das Foto liegt außerhalb aller Checkpoint-Radien.");
+            const inWindow = hit => hit.cp.checkpoint_type !== "time_window" || (() => {
+                const time = captured.time.slice(0,5);
+                const start = hit.cp.window_start.slice(0,5), end = hit.cp.window_end.slice(0,5);
+                return start <= end
+                    ? time >= start && time <= end
+                    : time >= start || time <= end;
+            })();
+            const match = nearby.find(inWindow);
+            if (!match) throw Error("Das Foto liegt zwar am Checkpoint, aber außerhalb des vorgegebenen Zeitfensters.");
             const {cp} = match;
             const photoDistance = Math.round(match.meters * 100) / 100;
             const awarded = score(cp, photoDistance);
@@ -245,7 +256,7 @@
             if (account !== owner) return;
             report("Foto wird gespeichert …");
             const visits = owner.client.from("explorer_visits");
-            const fields = {photo, captured_on: date, photo_distance_m: photoDistance};
+            const fields = {photo, captured_on: captured.date, captured_time: captured.time, photo_distance_m: photoDistance};
             const {data, error} = existing
                 ? await visits.update(fields).eq("user_id", owner.userId).eq("checkpoint_id", cp.id)
                     .is(existing.photo ? "captured_on" : "photo", null).select("checkpoint_id")
@@ -263,7 +274,7 @@
             if (account === owner) {
                 select(cp);
                 document.dispatchEvent(new Event("explorer-visit-changed"));
-                const result = progress([...saved, {id:cp.id, photo, capturedOn:date, photoDistance}]);
+                const result = progress([...saved, {id:cp.id, photo, capturedOn:captured.date, photoDistance}]);
                 const total = result.collected.get(targetId(cp));
                 report(total === undefined ? cp.name+" nachgewiesen. Die Sammlung ist noch offen."
                     : (cp.collection_name || cp.name)+" gesammelt! +"+formatPoints.format(total)+" Punkte.");

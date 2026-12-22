@@ -75,6 +75,7 @@
             <label for="admin-type">Checkpoint-Typ</label>
             <select id="admin-type">
                 <option value="single">Einzel-Checkpoint</option>
+                <option value="time_window">Zeitfenster-Checkpoint · Foto nur zu einer Uhrzeit</option>
                 <option value="collection">Sammel-Checkpoint · mehrere Pflichtorte</option>
             </select>
             <label for="admin-name">Name</label>
@@ -85,6 +86,13 @@
                 <label for="admin-stops">Pflichtorte · mindestens zwei, je einer pro Zeile</label>
                 <textarea id="admin-stops" rows="5" disabled required placeholder="Ortsschild Nord | 52.125, 11.63&#10;Ortsschild Süd | 52.105, 11.62"></textarea>
                 <small>Name | Breitengrad, Längengrad. Radius und Fotoaufgabe gelten für jeden Ort. Erst alle Fotos zusammen zählen als ein Checkpoint.</small>
+            </div>
+            <div id="admin-time-window" hidden>
+                <label for="admin-window-start">Zeitfenster von</label>
+                <input id="admin-window-start" name="window_start" type="time" disabled>
+                <label for="admin-window-end">Zeitfenster bis</label>
+                <input id="admin-window-end" name="window_end" type="time" disabled>
+                <small>Das Foto muss laut Original-Aufnahmezeit innerhalb dieses täglichen Zeitfensters liegen. Zeitfenster über Mitternacht werden unterstützt.</small>
             </div>
             <div id="admin-single">
             <label for="admin-coordinates">Koordinaten (Breitengrad, Längengrad)</label>

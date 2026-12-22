@@ -86,14 +86,17 @@ const ExplorerChallenge = (() => {
             return photo;
         } finally { URL.revokeObjectURL(url); }
     }
-    function capturedOn(value) {
-        const parts = typeof value === "string" && /^(\d{4}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}$/.exec(value.trim());
+    function capturedAt(value) {
+        const parts = typeof value === "string" && /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value.trim());
         if (!parts) return null;
-        const [, year, month, day] = parts;
+        const [, year, month, day, hour, minute, second] = parts;
         const iso = `${year}-${month}-${day}`;
         const date = new Date(iso);
-        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
+        if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso
+            || Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
+        return {date: iso, time: `${hour}:${minute}:${second}`};
     }
+    const capturedOn = value => capturedAt(value)?.date ?? null;
 
     function score(cp, photoDistance = null) {
         if (cp.radius <= 0) return null;
@@ -104,5 +107,5 @@ const ExplorerChallenge = (() => {
     }
 
     const formatPoints = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 2});
-    return {retiredNames,distance,photoFormat,readPhotoMetadata,thumbnail,capturedOn,score,formatPoints};
+    return {retiredNames,distance,photoFormat,readPhotoMetadata,thumbnail,capturedAt,capturedOn,score,formatPoints};
 })();

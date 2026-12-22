@@ -80,6 +80,9 @@ create table if not exists public.explorer_checkpoints (
     lon double precision not null check (lon between -180 and 180),
     radius integer not null check (radius between 10 and 2000),
     description text not null check (char_length(btrim(description)) between 1 and 600),
+    checkpoint_type text not null default 'single' check (checkpoint_type in ('single', 'time_window')),
+    window_start time,
+    window_end time,
     active boolean not null default true,
     -- Legacy value kept for older clients. New rankings use explorer_score below.
     points integer generated always as (
@@ -92,7 +95,17 @@ create table if not exists public.explorer_checkpoints (
 );
 alter table public.explorer_checkpoints
     add column if not exists collection_id uuid,
-    add column if not exists collection_name text;
+    add column if not exists collection_name text,
+    add column if not exists checkpoint_type text not null default 'single',
+    add column if not exists window_start time,
+    add column if not exists window_end time;
+alter table public.explorer_checkpoints
+    drop constraint if exists explorer_checkpoint_window_check,
+    add constraint explorer_checkpoint_window_check check (
+        (checkpoint_type = 'single' and window_start is null and window_end is null)
+        or (checkpoint_type = 'time_window' and window_start is not null and window_end is not null
+            and window_start <> window_end)
+    );
 
 -- Only this admin RPC can set collection membership. Publish all stops atomically.
 create or replace function public.explorer_add_collection(
@@ -125,7 +138,7 @@ grant execute on function public.explorer_add_collection(text,text,text,integer,
 alter table public.explorer_checkpoints enable row level security;
 revoke all on public.explorer_checkpoints from public, anon, authenticated;
 grant select on public.explorer_checkpoints to authenticated;
-grant insert (name, category, lat, lon, radius, description) on public.explorer_checkpoints to authenticated;
+grant insert (name, category, lat, lon, radius, description, checkpoint_type, window_start, window_end) on public.explorer_checkpoints to authenticated;
 
 drop policy if exists "Read active Explorer checkpoints" on public.explorer_checkpoints;
 create policy "Read active Explorer checkpoints" on public.explorer_checkpoints
@@ -231,6 +244,7 @@ revoke execute on function public.explorer_checkpoint_active(text) from public, 
 grant execute on function public.explorer_checkpoint_active(text) to authenticated;
 
 alter table public.explorer_visits add column if not exists captured_on date;
+alter table public.explorer_visits add column if not exists captured_time time;
 alter table public.explorer_visits add column if not exists photo_distance_m numeric(8,2);
 alter table public.explorer_visits alter column photo drop not null;
 alter table public.explorer_visits drop constraint if exists explorer_visits_capture_date_check;
@@ -238,6 +252,7 @@ alter table public.explorer_visits add constraint explorer_visits_capture_date_c
     check (captured_on >= date '2026-12-01');
 
 grant insert (captured_on, photo_distance_m), update (photo, captured_on, photo_distance_m) on public.explorer_visits to authenticated;
+grant insert (captured_time), update (captured_time) on public.explorer_visits to authenticated;
 
 create or replace function public.explorer_distance_allowed(p_checkpoint_id text, p_photo_distance_m numeric)
 returns boolean
@@ -255,19 +270,39 @@ $$;
 revoke execute on function public.explorer_distance_allowed(text, numeric) from public, anon, authenticated;
 grant execute on function public.explorer_distance_allowed(text, numeric) to authenticated;
 
+create or replace function public.explorer_time_allowed(p_checkpoint_id text, p_captured_time time)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.explorer_checkpoints c
+        where c.id = p_checkpoint_id and c.active
+          and (c.checkpoint_type = 'single'
+               or (c.window_start <= c.window_end and p_captured_time between c.window_start and c.window_end)
+               or (c.window_start > c.window_end and (p_captured_time >= c.window_start or p_captured_time <= c.window_end)))
+    );
+$$;
+revoke execute on function public.explorer_time_allowed(text, time) from public, anon, authenticated;
+grant execute on function public.explorer_time_allowed(text, time) to authenticated;
+
 drop policy if exists "Create own Explorer visits" on public.explorer_visits;
 create policy "Create own Explorer visits" on public.explorer_visits
     for insert to authenticated
-    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
-        and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
+    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null and captured_time is not null
+        and public.explorer_distance_allowed(checkpoint_id, photo_distance_m)
+        and public.explorer_time_allowed(checkpoint_id, captured_time));
 
 -- Legacy visits without a date or with a previously deleted photo can be resubmitted.
 drop policy if exists "Replace undated Explorer photo" on public.explorer_visits;
 create policy "Replace undated Explorer photo" on public.explorer_visits
     for update to authenticated
     using ((select auth.uid()) = user_id and (captured_on is null or photo is null))
-    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null
-        and public.explorer_distance_allowed(checkpoint_id, photo_distance_m));
+    with check ((select auth.uid()) = user_id and photo is not null and captured_on is not null and captured_time is not null
+        and public.explorer_distance_allowed(checkpoint_id, photo_distance_m)
+        and public.explorer_time_allowed(checkpoint_id, captured_time));
 
 -- The photo is the proof of the visit: removing it revokes the checkpoint and score.
 create or replace function public.explorer_delete_photo(p_checkpoint_id text)

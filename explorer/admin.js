@@ -15,6 +15,7 @@
         const multi = type.value === "collection";
         el("admin-single").hidden = el("admin-coordinates").disabled = multi;
         el("admin-stops-panel").hidden = stopsInput.disabled = !multi;
+        el("admin-time-window").hidden = el("admin-window-start").disabled = el("admin-window-end").disabled = type.value !== "time_window";
     }
     type.onchange = updateType;
     form.addEventListener("reset", () => queueMicrotask(updateType));
@@ -65,6 +66,7 @@
         const parse = value => /^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/.exec(value);
         const valid = pair => pair && Math.abs(Number(pair[1])) <= 90 && Math.abs(Number(pair[2])) <= 180;
         const multi = type.value === "collection";
+        const timeWindow = type.value === "time_window";
         const stops = [];
         if (multi) {
             for (const line of stopsInput.value.trim().split("\n")) {
@@ -91,11 +93,17 @@
             name: text("name"),
             category: text("category"),
             description: text("description"),
+            checkpoint_type: timeWindow ? "time_window" : "single",
             ...(!multi && {lat:Number(coordinates[1]), lon:Number(coordinates[2])}),
-            radius: Number(values.get("radius"))
+            radius: Number(values.get("radius")),
+            ...(!timeWindow ? {} : {window_start: values.get("window_start"), window_end: values.get("window_end")})
         };
         if (!checkpoint.name || !checkpoint.category || !checkpoint.description) {
             status.textContent = "Bitte ergänze Name, Kategorie und Fotoaufgabe.";
+            return;
+        }
+        if (timeWindow && (!checkpoint.window_start || !checkpoint.window_end || checkpoint.window_start === checkpoint.window_end)) {
+            status.textContent = "Bitte gib ein gültiges Zeitfenster mit unterschiedlicher Anfangs- und Endzeit an.";
             return;
         }
 
